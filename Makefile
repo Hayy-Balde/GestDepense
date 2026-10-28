@@ -62,16 +62,29 @@ clear_backend:
 #   • http://api.fintrack.test → Backend Laravel dans $(DEPLOY_DIR)/backend (public/)
 # Aucun serveur a lancer, servi par Apache (VirtualHosts cf. deploy/httpd-fintrack.conf)
 # ---------------------------------------------------------------------------
+# `--delete` ne doit jamais supprimer les données runtime du déploiement :
+# avatars, logs, sessions, vues compilées et cache de configuration.
 deploy:
 	@echo "${GREEN}🚀 Déploiement de fin-track vers $(DEPLOY_DIR) (2 sous-domaines)...${NC}"
 	@cd frontend && VITE_API_URL=$(VITE_API_URL) npm run build
 	@echo "${GREEN}✓ Build frontend OK (API: $(VITE_API_URL))${NC}"
 	@echo "${GREEN}✓ Copie du backend (sans .env local ni deps)...${NC}"
 	@mkdir -p "$(DEPLOY_DIR)/backend" "$(DEPLOY_DIR)/frontend"
-	@rsync -a --delete --exclude '.git' --exclude 'node_modules' --exclude '.DS_Store' --exclude '.env' backend/ "$(DEPLOY_DIR)/backend/"
+	@rsync -a --delete \
+		--exclude '.git' \
+		--exclude 'node_modules' \
+		--exclude '.DS_Store' \
+		--exclude '.env' \
+		--exclude 'storage/app/*' \
+		--exclude 'storage/logs/*' \
+		--exclude 'storage/framework/*' \
+		--exclude 'bootstrap/cache/*' \
+		backend/ "$(DEPLOY_DIR)/backend/"
 	@cp -R frontend/dist/* "$(DEPLOY_DIR)/frontend/"
 	@cp deploy/httpd-fintrack.conf "$(DEPLOY_DIR)/httpd-fintrack.conf"
 	@cd "$(DEPLOY_DIR)/backend" && php artisan migrate --no-interaction >/dev/null 2>&1 || true
+	@cd "$(DEPLOY_DIR)/backend" && php artisan optimize:clear >/dev/null 2>&1 || true
+	@cd "$(DEPLOY_DIR)/backend" && php artisan queue:restart >/dev/null 2>&1 || true
 	@echo "   ✓ Frontend : http://$(DEPLOY_HOST)/  -> $(DEPLOY_DIR)/frontend"
 	@echo "   ✓ Backend  : http://$(API_HOST)/     -> $(DEPLOY_DIR)/backend/public"
 	@echo "${GREEN}✅ fin-track déployé${NC}"

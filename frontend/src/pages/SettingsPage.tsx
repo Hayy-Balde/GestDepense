@@ -73,6 +73,7 @@ interface ApiErrorShape {
       message?: string
       errors?: {
         current_password?: string[]
+        password?: string[]
         code?: string[]
       }
     }
@@ -164,6 +165,8 @@ export default function SettingsPage() {
 
   const [deleting, setDeleting] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deletePassword, setDeletePassword] = useState("")
+  const [deleteError, setDeleteError] = useState("")
   const [loggingOut, setLoggingOut] = useState(false)
 
   const [sessions, setSessions] = useState<Session[]>([])
@@ -177,6 +180,8 @@ export default function SettingsPage() {
   const [twoFactorLoading, setTwoFactorLoading] = useState(true)
   const [qrCodeUri, setQrCodeUri] = useState("")
   const [twoFactorSecret, setTwoFactorSecret] = useState("")
+  const [twoFactorPassword, setTwoFactorPassword] = useState("")
+  const [twoFactorDisablePassword, setTwoFactorDisablePassword] = useState("")
   const [twoFactorCode, setTwoFactorCode] = useState("")
   const [twoFactorVerifySaving, setTwoFactorVerifySaving] = useState(false)
   const [twoFactorDisableSaving, setTwoFactorDisableSaving] = useState(false)
@@ -346,13 +351,25 @@ export default function SettingsPage() {
   }
 
   const handleDeleteAccount = async () => {
+    if (!deletePassword) {
+      setDeleteError("Saisissez votre mot de passe pour confirmer la suppression.")
+      return
+    }
+
     setDeleting(true)
+    setDeleteError("")
     try {
-      await api.delete("/auth/account")
-    } catch {
-      // ignore
-    } finally {
+      await api.delete("/auth/account", { data: { password: deletePassword } })
       logout()
+    } catch (err: unknown) {
+      const error = err as ApiErrorShape
+      const msg = error.response?.data?.errors?.password?.[0]
+        || error.response?.data?.message
+        || "La suppression a échoué. Vérifiez votre mot de passe."
+      setDeleteError(msg)
+      toastError(msg)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -383,15 +400,25 @@ export default function SettingsPage() {
   }
 
   const handleEnable2FA = async () => {
+    if (!twoFactorPassword) {
+      const msg = "Saisissez votre mot de passe pour activer la 2FA."
+      setTwoFactorFeedback({ type: "error", message: msg })
+      toastError(msg)
+      return
+    }
+
     setTwoFactorFeedback(null)
     try {
-      const res = await api.post("/auth/2fa/enable")
+      const res = await api.post("/auth/2fa/enable", { password: twoFactorPassword })
       setQrCodeUri(res.data.qr_code_uri)
       setTwoFactorSecret(res.data.secret)
       setTwoFactorCode("")
+      setTwoFactorPassword("")
     } catch (err: unknown) {
       const error = err as ApiErrorShape
-      const msg = error.response?.data?.message || "Erreur."
+      const msg = error.response?.data?.errors?.password?.[0]
+        || error.response?.data?.message
+        || "Erreur."
       setTwoFactorFeedback({ type: "error", message: msg })
       toastError(msg)
     }
@@ -419,6 +446,12 @@ export default function SettingsPage() {
   }
 
   const handleDisable2FA = async () => {
+    if (!twoFactorDisablePassword) {
+      const msg = "Saisissez votre mot de passe pour désactiver la 2FA."
+      setTwoFactorFeedback({ type: "error", message: msg })
+      toastError(msg)
+      return
+    }
     if (!twoFactorCode) {
       const msg = "Entrez un code 2FA pour désactiver."
       setTwoFactorFeedback({ type: "error", message: msg })
@@ -428,19 +461,26 @@ export default function SettingsPage() {
     setTwoFactorDisableSaving(true)
     setTwoFactorFeedback(null)
     try {
-      await api.post("/auth/2fa/disable", { code: twoFactorCode })
+      await api.post("/auth/2fa/disable", {
+        code: twoFactorCode,
+        password: twoFactorDisablePassword,
+      })
       setTwoFactorEnabled(false)
       setQrCodeUri("")
       setTwoFactorSecret("")
       setRecoveryCodes([])
       setShowRecoveryCodes(false)
       setTwoFactorCode("")
+      setTwoFactorDisablePassword("")
       const msg = "2FA désactivée."
       setTwoFactorFeedback({ type: "success", message: msg })
       success(msg)
     } catch (err: unknown) {
       const error = err as ApiErrorShape
-      const msg = error.response?.data?.errors?.code?.[0] || error.response?.data?.message || "Code invalide."
+      const msg = error.response?.data?.errors?.password?.[0]
+        || error.response?.data?.errors?.code?.[0]
+        || error.response?.data?.message
+        || "Code invalide."
       setTwoFactorFeedback({ type: "error", message: msg })
       toastError(msg)
     } finally {
@@ -804,10 +844,21 @@ export default function SettingsPage() {
             <Feedback feedback={twoFactorFeedback} />
 
             {!twoFactorLoading && !twoFactorEnabled && !qrCodeUri && (
-              <Button onClick={handleEnable2FA}>
-                <QrCode className="w-4 h-4 mr-2" />
-                Activer la 2FA
-              </Button>
+              <div className="max-w-xs space-y-2">
+                <Label htmlFor="2fa-password">Mot de passe actuel</Label>
+                <Input
+                  id="2fa-password"
+                  type="password"
+                  value={twoFactorPassword}
+                  onChange={(e) => setTwoFactorPassword(e.target.value)}
+                  placeholder="Confirmez votre mot de passe"
+                  autoComplete="current-password"
+                />
+                <Button onClick={handleEnable2FA} disabled={!twoFactorPassword}>
+                  <QrCode className="w-4 h-4 mr-2" />
+                  Activer la 2FA
+                </Button>
+              </div>
             )}
 
             {qrCodeUri && !twoFactorEnabled && (
@@ -868,6 +919,17 @@ export default function SettingsPage() {
                   <Badge variant="success">Activée</Badge>
                 </div>
                 <div className="space-y-1.5 max-w-xs">
+                  <Label htmlFor="2fa-disable-password">Mot de passe actuel</Label>
+                  <Input
+                    id="2fa-disable-password"
+                    type="password"
+                    value={twoFactorDisablePassword}
+                    onChange={(e) => setTwoFactorDisablePassword(e.target.value)}
+                    placeholder="Confirmez votre mot de passe"
+                    autoComplete="current-password"
+                  />
+                </div>
+                <div className="space-y-1.5 max-w-xs">
                   <Label htmlFor="2fa-disable-code">Code 2FA pour désactiver</Label>
                   <Input
                     id="2fa-disable-code"
@@ -877,7 +939,7 @@ export default function SettingsPage() {
                     maxLength={6}
                   />
                 </div>
-                <Button variant="danger" onClick={handleDisable2FA} disabled={twoFactorDisableSaving || twoFactorCode.length !== 6}>
+                <Button variant="danger" onClick={handleDisable2FA} disabled={twoFactorDisableSaving || twoFactorCode.length !== 6 || !twoFactorDisablePassword}>
                   {twoFactorDisableSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                   Désactiver la 2FA
                 </Button>
@@ -975,16 +1037,28 @@ export default function SettingsPage() {
                     <AlertDialog.Description className="mt-2 text-sm text-[var(--muted-foreground)]">
                       Cette action est irréversible. Toutes vos données seront supprimées. Voulez-vous vraiment continuer ?
                     </AlertDialog.Description>
+                    <div className="mt-4 space-y-2">
+                      <Label htmlFor="delete-password">Mot de passe</Label>
+                      <Input
+                        id="delete-password"
+                        type="password"
+                        value={deletePassword}
+                        onChange={(e) => setDeletePassword(e.target.value)}
+                        placeholder="Confirmez votre mot de passe"
+                        autoComplete="current-password"
+                      />
+                      {deleteError && (
+                        <p className="text-sm text-red-500">{deleteError}</p>
+                      )}
+                    </div>
                     <div className="mt-6 flex justify-end gap-3">
                       <AlertDialog.Cancel asChild>
                         <Button variant="secondary">Annuler</Button>
                       </AlertDialog.Cancel>
-                      <AlertDialog.Action asChild>
-                        <Button variant="danger" onClick={handleDeleteAccount} disabled={deleting}>
-                          {deleting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                          Confirmer la suppression
-                        </Button>
-                      </AlertDialog.Action>
+                      <Button variant="danger" onClick={handleDeleteAccount} disabled={deleting || !deletePassword}>
+                        {deleting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                        Confirmer la suppression
+                      </Button>
                     </div>
                   </AlertDialog.Content>
                 </AlertDialog.Portal>

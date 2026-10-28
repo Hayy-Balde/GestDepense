@@ -108,3 +108,18 @@ Si le Backend renvoie une erreur `401 Unauthorized` (Token expiré ou invalide),
 ```bash
 cd frontend && npm run build
 ```
+
+---
+
+## 🔁 Automatisation locale (launchd)
+
+Pour exécuter le worker de queue et le planificateur Laravel en arrière-plan sur macOS :
+
+```bash
+bash deploy/launchd/install.sh
+```
+
+Les agents sont chargés dans la session de l'utilisateur courant et redémarrent
+automatiquement. Voir `deploy/launchd/README.md` pour les commandes rapides et
+`docs/LAUNCHD.md` pour la documentation détaillée (architecture, prérequis,
+vérifications, logs, dépannage, sécurité et désinstallation).

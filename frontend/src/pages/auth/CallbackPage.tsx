@@ -17,13 +17,35 @@ export default function CallbackPage() {
   const [searchParams] = useSearchParams();
   const { setAuth } = useAuthStore();
   const done = useRef(false);
-  const [error, setError] = useState("");
+  const errorCode = searchParams.get("error");
+  const [error, setError] = useState(() => {
+    if (!errorCode) return "";
+
+    const messages: Record<string, string> = {
+      account_link_required:
+        "Un compte existe déjà avec cette adresse email. Connectez-vous avec votre mot de passe, puis associez Google depuis vos paramètres.",
+      email_unverified:
+        "Google n'a pas confirmé que cette adresse email vous appartient. Utilisez une adresse Google vérifiée.",
+      email_missing:
+        "Google n'a pas transmis d'adresse email. Vérifiez les autorisations accordées à Fin-Track.",
+      invalid_state:
+        "La session de connexion Google a expiré ou n'est pas valide. Veuillez réessayer.",
+      oauth_failed:
+        "La connexion Google n'a pas pu aboutir. Veuillez réessayer.",
+    };
+
+    return messages[errorCode] ?? "La connexion Google n'a pas pu aboutir. Veuillez réessayer.";
+  });
 
   useEffect(() => {
     if (done.current) return;
     done.current = true;
 
     const code = searchParams.get("code");
+
+    if (errorCode) {
+      return;
+    }
 
     if (!code) {
       navigate("/connexion", { replace: true });
@@ -37,7 +59,7 @@ export default function CallbackPage() {
         const res = await apiPostExchange(code, controller.signal);
         setAuth(res.user, res.access_token);
         // Le code a été consommé : il ne doit pas rester dans l'historique.
-        navigate("/", { replace: true });
+        navigate(res.user.email_verified_at ? "/" : "/verifier-email", { replace: true });
       } catch {
         setError("La connexion n'a pas pu aboutir. Veuillez réessayer.");
       }

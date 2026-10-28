@@ -72,7 +72,7 @@ export default function RegisterPage() {
     try {
       const res = await authService.register({ ...data, currency_code: currency });
       setAuth(res.user, res.access_token);
-      navigate("/", { replace: true });
+      navigate("/verifier-email", { replace: true });
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string; errors?: { email?: string[] } } } };
       const msg = error.response?.data?.message

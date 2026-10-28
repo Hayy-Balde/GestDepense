@@ -12,6 +12,7 @@ export interface Account {
   balance: number
   currency_code: string
   color: string
+  order?: number
   icon: string
   is_active: boolean
   credit_limit: number | null
@@ -23,6 +24,7 @@ export interface AccountFormData {
   name: string
   type: AccountType
   balance: number
+  order?: number
   currency_code: string
   color: string
   icon: string

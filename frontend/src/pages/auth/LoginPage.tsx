@@ -32,7 +32,7 @@ export default function LoginPage() {
 
   const finishLogin = (payload: { access_token: string; user: User }) => {
     setAuth(payload.user, payload.access_token);
-    navigate("/", { replace: true });
+    navigate(payload.user.email_verified_at ? "/" : "/verifier-email", { replace: true });
   };
 
   const submitOtp = async (event: FormEvent) => {

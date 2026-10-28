@@ -1,17 +1,43 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { MailCheck, RefreshCw, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/services/api";
+import { useAuthStore } from "@/stores/authStore";
+
+const LINK_ERRORS: Record<string, string> = {
+  invalid_signature: "Ce lien de vérification est invalide ou a expiré. Demandez un nouvel email.",
+  invalid_link: "Ce lien de vérification ne correspond à aucun compte.",
+};
 
 export default function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
+  const { isAuthenticated, fetchUser } = useAuthStore();
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => {
+    const code = searchParams.get("error");
+    return code ? (LINK_ERRORS[code] ?? "La vérification de votre email a échoué.") : "";
+  });
 
   const verified = searchParams.get("verified") === "true";
+
+  useEffect(() => {
+    if (verified && isAuthenticated) {
+      // Le lien a été validé côté API : on met à jour le profil local sans
+      // attendre le réseau, sinon un clic immédiat sur le tableau de bord
+      // renverrait vers cette page à cause de l'ancien `email_verified_at`.
+      const current = useAuthStore.getState().user;
+      if (current && !current.email_verified_at) {
+        useAuthStore.getState().setUser({
+          ...current,
+          email_verified_at: new Date().toISOString(),
+        });
+      }
+      void fetchUser();
+    }
+  }, [verified, isAuthenticated, fetchUser]);
 
   const handleResend = async () => {
     setResending(true);
@@ -57,11 +83,11 @@ export default function VerifyEmailPage() {
                 Votre adresse email a été vérifiée avec succès.
               </p>
               <Link
-                to="/connexion"
+                to={isAuthenticated ? "/" : "/connexion"}
                 className="inline-flex items-center gap-2 text-sm font-medium text-[var(--primary)] hover:text-[var(--primary)]/80 transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
-                Accéder à la connexion
+                {isAuthenticated ? "Accéder à mon tableau de bord" : "Accéder à la connexion"}
               </Link>
             </>
           ) : (
@@ -84,7 +110,11 @@ export default function VerifyEmailPage() {
                 </motion.div>
               )}
 
-              {resent ? (
+              {!isAuthenticated ? (
+                <p className="text-sm text-[var(--muted-foreground)] mb-4">
+                  Connectez-vous pour renvoyer l'email de vérification.
+                </p>
+              ) : resent ? (
                 <motion.p
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
