@@ -111,6 +111,38 @@ cd frontend && npm run build
 
 ---
 
+## 📬 Mailpit (emails en local)
+
+Mailpit capture les emails envoyés par le backend sans les expédier à de vrais
+destinataires.
+
+- Interface web : <http://127.0.0.1:8025>
+- SMTP : `127.0.0.1:1025`
+- Service macOS : `brew services start mailpit`
+
+Configuration attendue dans `backend/.env` (et dans le `.env` du déploiement
+local) :
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
+MAIL_ENCRYPTION=null
+```
+
+Après modification du `.env` :
+
+```bash
+cd backend && php artisan optimize:clear
+```
+
+Les emails de vérification d'adresse et de réinitialisation de mot de passe
+sont alors visibles dans l'interface Mailpit.
+
+---
+
 ## 🔁 Automatisation locale (launchd)
 
 Pour exécuter le worker de queue et le planificateur Laravel en arrière-plan sur macOS :

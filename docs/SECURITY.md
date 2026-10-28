@@ -47,8 +47,9 @@ Depuis le lot P1 « vérification d'email », les règles suivantes s'appliquent
   vérification.
 - `FRONTEND_URL` doit être l'URL publique du frontend : elle sert aux
   redirections après vérification et après OAuth.
-- `MAIL_MAILER=log` ne convient qu'au développement : en production, configurer
-  un transport SMTP réel, sinon aucun utilisateur ne peut vérifier son adresse.
+- En local, Mailpit (`smtp` sur `127.0.0.1:1025`, interface `:8025`) capture les
+  emails ; en production, configurer un transport SMTP réel, sinon aucun
+  utilisateur ne peut vérifier son adresse.
 - Les comptes existants dont `email_verified_at` est nul devront vérifier leur
   adresse à la prochaine connexion ; ils peuvent demander un nouveau lien
   depuis `/verifier-email`.
