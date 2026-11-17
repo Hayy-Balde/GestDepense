@@ -8,7 +8,8 @@ export type TransactionStatus = 'completed' | 'pending' | 'cancelled'
 export interface Expense {
   id: string
   user_id: string
-  account_id: string
+  /** Null quand la dépense est payée par une caisse ou que le compte a été supprimé. */
+  account_id: string | null
   caisse_id: string | null
   category_id: string
   sub_category_id: string | null
@@ -26,7 +27,7 @@ export interface Expense {
   created_at: string
   updated_at: string
   // Relations
-  account?: { id: string; name: string; type: string }
+  account?: { id: string; name: string; type: string } | null
   category?: { id: string; name: string; icon: string; color: string }
   sub_category?: { id: string; name: string } | null
   caisse?: { id: string; name: string } | null

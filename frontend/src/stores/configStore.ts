@@ -54,7 +54,6 @@ export interface CategoryOption {
   type: 'expense' | 'income'
   icon: string | null
   color: string | null
-  is_system: boolean
   sort_order: number
 }
 
@@ -65,7 +64,6 @@ export interface CategoryMapEntry {
   icon: LucideIcon
   color: string
   gradient: string
-  is_system: boolean
 }
 
 interface ConfigState {
@@ -100,7 +98,6 @@ function buildCategoryMap(
       icon: resolveIcon(cat.icon),
       color: cat.color || fallback?.color || '#6B7280',
       gradient: fallback?.gradient || 'from-gray-400 to-gray-600',
-      is_system: cat.is_system,
     }
   }
   return map

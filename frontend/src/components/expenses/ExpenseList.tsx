@@ -305,7 +305,9 @@ export default function ExpenseList() {
                         {/* Account Name */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className="text-xs font-semibold text-[var(--muted-foreground)]">
-                            {expense.account?.name || 'Sans compte'}
+                            {expense.caisse?.name
+                              ? `Caisse · ${expense.caisse.name}`
+                              : expense.account?.name || 'Compte supprimé'}
                           </span>
                         </td>
 

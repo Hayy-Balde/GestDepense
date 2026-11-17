@@ -28,74 +28,6 @@ import { Skeleton } from '../components/ui/skeleton'
 import { ConfirmDialog } from '../components/ui/confirm-dialog'
 import { useToastStore, getApiErrorMessage } from '../stores/toastStore'
 
-const MOCK_SAVINGS: Saving[] = [
-  {
-    id: 'mock-1',
-    user_id: '',
-    account_id: null,
-    name: 'Voyage au Maroc',
-    target_amount: 2000000,
-    current_amount: 750000,
-    deadline: '2026-12-31',
-    icon: '✈️',
-    color: '#EC4899',
-    auto_save_amount: null,
-    auto_save_frequency: null,
-    status: 'active',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    progress: 37.5,
-    remaining: 1250000,
-    transactions: [
-      { id: 't1', saving_id: 'mock-1', type: 'deposit', amount: 500000, date: new Date().toISOString(), note: 'Virement initial' },
-      { id: 't2', saving_id: 'mock-1', type: 'deposit', amount: 250000, date: new Date(Date.now() - 604800000).toISOString(), note: null },
-    ],
-  },
-  {
-    id: 'mock-2',
-    user_id: '',
-    account_id: null,
-    name: 'Nouvel Ordinateur',
-    target_amount: 4000000,
-    current_amount: 4000000,
-    deadline: null,
-    icon: '💻',
-    color: '#8B5CF6',
-    auto_save_amount: null,
-    auto_save_frequency: null,
-    status: 'completed',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    progress: 100,
-    remaining: 0,
-    transactions: [
-      { id: 't3', saving_id: 'mock-2', type: 'deposit', amount: 4000000, date: new Date().toISOString(), note: 'Objectif atteint' },
-    ],
-  },
-  {
-    id: 'mock-3',
-    user_id: '',
-    account_id: null,
-    name: "Fonds d'Urgence",
-    target_amount: 1000000,
-    current_amount: 300000,
-    deadline: null,
-    icon: '🛡️',
-    color: '#10B981',
-    auto_save_amount: 100000,
-    auto_save_frequency: 'mensuel',
-    status: 'active',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    progress: 30,
-    remaining: 700000,
-    transactions: [
-      { id: 't4', saving_id: 'mock-3', type: 'deposit', amount: 100000, date: new Date().toISOString(), note: 'Épargne automatique' },
-      { id: 't5', saving_id: 'mock-3', type: 'deposit', amount: 100000, date: new Date(Date.now() - 2592000000).toISOString(), note: 'Épargne automatique' },
-      { id: 't6', saving_id: 'mock-3', type: 'deposit', amount: 100000, date: new Date(Date.now() - 5184000000).toISOString(), note: 'Épargne automatique' },
-    ],
-  },
-]
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Actif',
@@ -192,8 +124,8 @@ export default function SavingsPage() {
         setSavings(res.data?.data || res.data || [])
       })
       .catch(() => {
-        setSavings(MOCK_SAVINGS)
-        setError("Backend non connecté \u2014 données d'exemple affichées.")
+        setSavings([])
+        setError("Impossible de charger les données. Vérifiez votre connexion puis réessayez.")
       })
       .finally(() => setLoading(false))
   }

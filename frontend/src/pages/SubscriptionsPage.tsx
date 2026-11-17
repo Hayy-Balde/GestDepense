@@ -45,84 +45,6 @@ import { useToastStore, getApiErrorMessage } from '../stores/toastStore'
 import { useTargets, toTargets } from '../hooks/useTargets'
 import TargetSelect from '../components/money/TargetSelect'
 
-const MOCK_SUBSCRIPTIONS: Subscription[] = [
-  {
-    id: 'mock-1',
-    user_id: '',
-    account_id: null,
-    caisse_id: null,
-    name: 'Netflix',
-    amount: 29900,
-    currency_code: 'GNF',
-    billing_cycle: 'monthly',
-    next_billing_date: '2026-07-15',
-    icon: '🎬',
-    color: '#E50914',
-    url: null,
-    is_active: true,
-    reminder_days_before: 3,
-    created_at: '',
-    updated_at: '',
-    annual_cost: 358800,
-  },
-  {
-    id: 'mock-2',
-    user_id: '',
-    account_id: null,
-    caisse_id: null,
-    name: 'Spotify',
-    amount: 9900,
-    currency_code: 'GNF',
-    billing_cycle: 'monthly',
-    next_billing_date: '2026-07-02',
-    icon: '🎵',
-    color: '#1DB954',
-    url: null,
-    is_active: true,
-    reminder_days_before: 3,
-    created_at: '',
-    updated_at: '',
-    annual_cost: 118800,
-  },
-  {
-    id: 'mock-3',
-    user_id: '',
-    account_id: null,
-    caisse_id: null,
-    name: 'Dropbox',
-    amount: 15000,
-    currency_code: 'GNF',
-    billing_cycle: 'monthly',
-    next_billing_date: '2026-07-20',
-    icon: '📦',
-    color: '#0061FF',
-    url: null,
-    is_active: true,
-    reminder_days_before: 3,
-    created_at: '',
-    updated_at: '',
-    annual_cost: 180000,
-  },
-  {
-    id: 'mock-4',
-    user_id: '',
-    account_id: null,
-    caisse_id: null,
-    name: 'Amazon Prime',
-    amount: 79000,
-    currency_code: 'GNF',
-    billing_cycle: 'yearly',
-    next_billing_date: '2026-08-10',
-    icon: '📦',
-    color: '#FF9900',
-    url: null,
-    is_active: true,
-    reminder_days_before: 7,
-    created_at: '',
-    updated_at: '',
-    annual_cost: 79000,
-  },
-]
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0 }).format(n ?? 0)
@@ -197,8 +119,8 @@ export default function SubscriptionsPage() {
         setSubscriptions(res.data?.data || res.data || [])
       })
       .catch(() => {
-        setSubscriptions(MOCK_SUBSCRIPTIONS)
-        setError('Backend non connecté — données d\'exemple affichées.')
+        setSubscriptions([])
+        setError('Impossible de charger les données. Vérifiez votre connexion puis réessayez.')
       })
       .finally(() => setLoading(false))
   }

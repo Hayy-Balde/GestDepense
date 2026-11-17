@@ -29,6 +29,7 @@ const InvoicesPage      = React.lazy(() => import("./pages/InvoicesPage"));
 const AnalyticsPage     = React.lazy(() => import("./pages/AnalyticsPage"));
 const SettingsPage      = React.lazy(() => import("./pages/SettingsPage"));
 const NotFoundPage      = React.lazy(() => import("./pages/NotFoundPage"));
+const OnboardingPage    = React.lazy(() => import("./pages/OnboardingPage"));
 const ErrorPage         = React.lazy(() => import("./pages/ErrorPage"));
 
 // Config pages
@@ -87,6 +88,16 @@ const router = createBrowserRouter([
   {
     path: "/register",
     element: <React.Suspense fallback={<Fallback />}><RegisterPage /></React.Suspense>,
+  },
+
+  // Tutoriel de première connexion (protégé, hors de la mise en page de l'app)
+  {
+    path: "/bienvenue",
+    element: (
+      <ProtectedRoute onboarding>
+        <React.Suspense fallback={<Fallback />}><OnboardingPage /></React.Suspense>
+      </ProtectedRoute>
+    ),
   },
 
   // App routes (protégées)

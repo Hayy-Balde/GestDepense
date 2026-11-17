@@ -68,7 +68,7 @@ export default function ExpensesPage() {
       </Dialog>
 
       {/* Bilan mensuel */}
-      <ExpenseBilan />
+      <ExpenseBilan key={`bilan-${refreshKey}`} />
 
       {/* Dynamic Filtered List Table */}
       <ExpenseList key={refreshKey} />

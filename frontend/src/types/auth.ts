@@ -13,6 +13,8 @@ export interface User {
   locale: string
   preferences: UserPreferences
   email_verified_at: string | null
+  /** Fin (ou abandon) du tutoriel de première connexion ; null = à proposer. */
+  onboarded_at: string | null
   two_factor_enabled: boolean
   created_at: string
   updated_at: string

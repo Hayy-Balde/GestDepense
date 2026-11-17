@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react"
+import { PASSWORD_HINT, passwordPolicyError } from "../lib/passwordPolicy";
 import { motion } from "framer-motion"
 import {
   Settings, User, Bell, Palette, Shield, LogOut, Save, Loader2,
@@ -299,6 +300,11 @@ export default function SettingsPage() {
   }
 
   const handlePasswordSubmit = async () => {
+    const policyError = passwordPolicyError(newPassword)
+    if (policyError) {
+      setPwFeedback({ type: "error", message: policyError })
+      return
+    }
     if (newPassword !== confirmPassword) {
       const msg = "Les mots de passe ne correspondent pas."
       setPwFeedback({ type: "error", message: msg })
@@ -769,7 +775,7 @@ export default function SettingsPage() {
                     type={showNewPw ? "text" : "password"}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimum 8 caractères"
+                    placeholder={PASSWORD_HINT}
                   />
                   <button
                     type="button"

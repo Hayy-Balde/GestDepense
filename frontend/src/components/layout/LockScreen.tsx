@@ -30,11 +30,16 @@ export function LockScreen() {
   }, [locked]);
 
   const handleLogout = useCallback(() => {
-    authService.logout().catch(() => {
-      // ignore — le token est supprimé localement de toute façon
-    });
-    localStorage.removeItem(STORAGE_KEY);
-    logout();
+    // Le jeton doit encore être présent pendant l'appel, sinon le serveur
+    // répond 401 et ne le révoque jamais : on ne vide l'état local qu'après.
+    authService.logout()
+      .catch(() => {
+        // ignore — le token est supprimé localement de toute façon
+      })
+      .finally(() => {
+        localStorage.removeItem(STORAGE_KEY);
+        logout();
+      });
   }, [logout]);
 
   useEffect(() => {

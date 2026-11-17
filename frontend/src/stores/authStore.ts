@@ -22,6 +22,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: true,
   setAuth: (user, token) => {
     localStorage.setItem("auth_token", token);
+    // Nouvelle session : l'horodatage d'inactivité de la session précédente
+    // ne doit pas déclencher le verrouillage/déconnexion automatique.
+    localStorage.setItem("ft_last_activity", String(Date.now()));
     set({ user, token, isAuthenticated: true, isLoading: false });
   },
   setUser: (user) => {
@@ -29,6 +32,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   logout: () => {
     localStorage.removeItem("auth_token");
+    localStorage.removeItem("ft_last_activity");
     set({ user: null, token: null, isAuthenticated: false, isLoading: false });
   },
   setLoading: (loading) => {

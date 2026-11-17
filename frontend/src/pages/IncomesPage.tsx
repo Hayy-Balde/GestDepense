@@ -41,49 +41,7 @@ import {
   CalendarDays,
 } from 'lucide-react'
 
-const MOCK_INCOMES: Income[] = [
-  {
-    id: 'mock-1', user_id: 'mock', account_id: 'acc-1', category_id: 'salaire',
-    title: 'Salaire Mensuel', description: null, amount: 2500000,
-    currency_code: 'GNF', date: '2026-06-01',
-    payment_method: 'bank_transfer',
-    is_recurring: true, recurrence_rule: 'monthly',
-    created_at: '2026-06-01T00:00:00Z', updated_at: '2026-06-01T00:00:00Z',
-    account: { id: 'acc-1', name: 'Compte Principal', type: 'bank' },
-    category: { id: 'salaire', name: 'Salaire', icon: 'Briefcase', color: '#16A34A' },
-  },
-  {
-    id: 'mock-2', user_id: 'mock', account_id: 'acc-2', category_id: 'freelance',
-    title: 'Freelance Projet Web', description: null, amount: 800000,
-    currency_code: 'GNF', date: '2026-06-15',
-    payment_method: 'bank_transfer',
-    is_recurring: false, recurrence_rule: null,
-    created_at: '2026-06-15T00:00:00Z', updated_at: '2026-06-15T00:00:00Z',
-    account: { id: 'acc-2', name: 'Compte Épargne', type: 'savings' },
-    category: { id: 'freelance', name: 'Freelance', icon: 'Laptop', color: '#0EA5E9' },
-  },
-  {
-    id: 'mock-3', user_id: 'mock', account_id: 'acc-1', category_id: 'business',
-    title: 'Vente en ligne', description: null, amount: 350000,
-    currency_code: 'GNF', date: '2026-06-20',
-    payment_method: 'mobile_money',
-    is_recurring: false, recurrence_rule: null,
-    created_at: '2026-06-20T00:00:00Z', updated_at: '2026-06-20T00:00:00Z',
-    account: { id: 'acc-1', name: 'Compte Principal', type: 'bank' },
-    category: { id: 'business', name: 'Business', icon: 'Building2', color: '#4F46E5' },
-  },
-]
 
-const MOCK_STATS: IncomeStats = {
-  total: 3650000, count: 3, average: 1216667,
-  by_category: [
-    { category_id: 'cat-1', category: 'Salaire', icon: 'briefcase', amount: 2500000, percentage: 68.5 },
-    { category_id: 'cat-2', category: 'Freelance', icon: 'laptop', amount: 800000, percentage: 21.9 },
-    { category_id: 'cat-3', category: 'Business', icon: 'building-2', amount: 350000, percentage: 9.6 },
-  ],
-  by_month: [{ month: '2026-06', amount: 3650000 }],
-  vs_last_month: 12.5,
-}
 
 export default function IncomesPage() {
   const { currentMonth, currentYear, goPrev, goNext, goToToday } = useMonthStore()
@@ -184,9 +142,9 @@ export default function IncomesPage() {
         setStats(statsRes.data?.data || statsRes.data)
       })
       .catch(() => {
-        setIncomes(MOCK_INCOMES)
-        setStats(MOCK_STATS)
-        setError("Backend non connecté — données d'exemple affichées.")
+        setIncomes([])
+        setStats(null)
+        setError("Impossible de charger les données. Vérifiez votre connexion puis réessayez.")
       })
       .finally(() => setLoading(false))
   }, [currentMonth, currentYear, refreshKey])

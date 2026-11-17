@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PASSWORD_HINT, passwordPolicyError } from "../../lib/passwordPolicy";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { motion } from "framer-motion";
@@ -135,11 +136,11 @@ export default function ResetPasswordPage() {
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted-foreground)] group-focus-within:text-[var(--primary)] transition-colors" />
             <Input
               type={showPassword ? "text" : "password"}
-              placeholder="Minimum 8 caractères"
+              placeholder={PASSWORD_HINT}
               className="pl-10 pr-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
               {...register("password", {
                 required: "Le mot de passe est requis",
-                minLength: { value: 8, message: "Minimum 8 caractères" },
+                validate: (value: string) => passwordPolicyError(value) ?? true,
               })}
             />
             <button

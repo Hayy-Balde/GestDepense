@@ -143,7 +143,7 @@ export interface BudgetFormData {
 }
 
 export interface BudgetCategoryUsage {
-  category: { id: string; name: string; color: string; icon: string | null; is_system: boolean }
+  category: { id: string; name: string; color: string; icon: string | null }
   allocated_amount: number
   spent_amount: number
   remaining: number
@@ -498,12 +498,11 @@ export type CategoryTypeEnum = 'expense' | 'income'
 
 export interface Category {
   id: string
-  user_id: string | null
+  user_id: string
   name: string
   type: CategoryTypeEnum
   icon: string | null
   color: string
-  is_system: boolean
   sort_order: number
   sub_categories?: SubCategory[]
 }

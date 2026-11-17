@@ -33,7 +33,9 @@ export interface AccountFormData {
 }
 
 export interface AccountSummary {
+  currency_code: string
   total_balance: number
   total_accounts: number
-  by_type: Record<AccountType, { count: number; balance: number }>
+  by_type: Partial<Record<AccountType, { count: number; balance: number }>>
+  missing_rates: string[]
 }

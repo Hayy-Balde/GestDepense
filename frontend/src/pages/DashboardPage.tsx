@@ -91,17 +91,8 @@ export default function DashboardPage() {
         setMovements(mRes.data?.data || mRes.data || []);
       })
       .catch(() => {
-        setStats({
-          total_expenses: 1_250_000,
-          total_incomes: 3_200_000,
-          available_balance: 1_950_000,
-          total_savings: 500_000,
-          caisses_available: 320_000,
-          expense_trend: -5.2,
-          income_trend: 8.1,
-          savings_rate: 15.6,
-        });
-        setError("Backend non connecté — données d'exemple affichées.");
+        setStats(DEFAULT_STATS);
+        setError("Impossible de charger les données. Vérifiez votre connexion puis réessayez.");
       })
       .finally(() => setLoading(false));
   }, [currentMonth, currentYear]);

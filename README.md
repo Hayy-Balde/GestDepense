@@ -224,6 +224,32 @@ taux enregistré est refusée (`422`), plutôt que de supposer une parité 1:1.
   `EXCHANGE_RATES_BASE` (devise pivot, `EUR` par défaut). En cas d'échec du
   fournisseur, les derniers taux restent en place.
 
+Tous les totaux (tableau de bord, comptes, rapports, analyses, budgets) sont
+exprimés dans la **devise du profil** : chaque montant est converti avant
+d'être additionné. Une devise sans taux est exclue du total et signalée dans
+`missing_rates`.
+
+---
+
+## 🏷 Catégories
+
+Chaque utilisateur possède ses propres catégories. Les catégories par défaut
+(`App\Support\DefaultCategories`) sont créées automatiquement à la création du
+compte, quel que soit le chemin (inscription, Google, seed). L'utilisateur peut
+les renommer, les supprimer ou en créer d'autres :
+
+- supprimer une catégorie utilisée exige une catégorie de destination
+  (`reassign_to`) : dépenses, revenus et lignes de budget y sont déplacés ;
+- `POST /api/v1/categories/restore-defaults` recrée les catégories par défaut
+  supprimées, sans toucher aux autres.
+
+## 🧭 Tutoriel de première connexion
+
+Tant que `users.onboarded_at` est vide, l'utilisateur est redirigé vers
+`/bienvenue` : devise principale et fuseau horaire, premier compte, choix des
+catégories. Chaque étape enregistre immédiatement ses réglages ; « Passer le
+tutoriel » le termine (`POST /api/v1/auth/onboarding/complete`).
+
 ---
 
 ## 🖼 Avatars

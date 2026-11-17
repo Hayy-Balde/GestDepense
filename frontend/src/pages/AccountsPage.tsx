@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react"
+import { useEffect, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { motion } from "framer-motion"
 import { api } from "../services/api"
@@ -21,11 +21,6 @@ import type { MoneyActionKind, MoneyEntity } from "../components/money/MoneyActi
 import type { Caisse } from "../types"
 import { useToastStore, getApiErrorMessage } from "../stores/toastStore"
 
-const MOCK_ACCOUNTS: Account[] = [
-  { id: "mock-1", user_id: "mock", name: "Compte Courant", type: "bank", balance: 2_450_000, currency_code: "GNF", color: "#4F46E5", icon: "Building2", is_active: true, credit_limit: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-  { id: "mock-2", user_id: "mock", name: "Espèces", type: "cash", balance: 350_000, currency_code: "GNF", color: "#16A34A", icon: "Banknote", is_active: true, credit_limit: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-  { id: "mock-3", user_id: "mock", name: "Mobile Money", type: "mobile_money", balance: 125_000, currency_code: "GNF", color: "#F59E0B", icon: "Smartphone", is_active: true, credit_limit: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
-]
 
 const TYPE_LUCIDE: Record<AccountType, typeof Building2> = {
   bank: Building2,
@@ -70,31 +65,20 @@ export default function AccountsPage() {
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = form
   const selectedType = useWatch({ control, name: "type" })
 
-  const summary: AccountSummary | null = useMemo(() => {
-    if (accounts.length === 0) return null
-    const byType = Object.fromEntries(
-      accountTypes.map(t => [t.value, { count: 0, balance: 0 }])
-    ) as AccountSummary["by_type"]
-    for (const a of accounts) {
-      byType[a.type].count++
-      byType[a.type].balance += Number(a.balance)
-    }
-    return {
-      total_balance: accounts.reduce((s, a) => s + Number(a.balance), 0),
-      total_accounts: accounts.length,
-      by_type: byType,
-    }
-  }, [accounts, accountTypes])
+  // Totaux convertis côté serveur dans la devise du profil : additionner
+  // directement des soldes en EUR et en USD donnerait un total faux.
+  const [summary, setSummary] = useState<AccountSummary | null>(null)
 
   const loadData = () => {
     setLoading(true)
     setError(null)
     api.get("/accounts")
       .then(res => setAccounts(res.data?.data || res.data || []))
+      .then(() => api.get<AccountSummary>("/accounts/summary").then(res => setSummary(res.data.total_accounts > 0 ? res.data : null)))
       .then(() => api.get("/caisses").then(res => setCaisses(res.data?.data || res.data || [])))
       .catch(() => {
-        setAccounts(MOCK_ACCOUNTS)
-        setError("Backend non connecté — données d'exemple affichées.")
+        setAccounts([])
+        setError("Impossible de charger les données. Vérifiez votre connexion puis réessayez.")
       })
       .finally(() => setLoading(false))
   }
@@ -184,7 +168,7 @@ export default function AccountsPage() {
           <Card>
             <CardHeader className="p-4 pb-2">
               <CardDescription className="text-xs">Solde Total</CardDescription>
-              <CardTitle className="text-xl font-bold">{fmt(summary.total_balance)} {currency}</CardTitle>
+              <CardTitle className="text-xl font-bold">{fmt(summary.total_balance)} {summary.currency_code}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
@@ -203,7 +187,7 @@ export default function AccountsPage() {
                     <Icon className="w-3 h-3" />
                     {t.label}
                   </CardDescription>
-                  <CardTitle className="text-xl font-bold">{fmt(byType.balance)} {currency}</CardTitle>
+                  <CardTitle className="text-xl font-bold">{fmt(byType?.balance ?? 0)} {summary.currency_code}</CardTitle>
                 </CardHeader>
               </Card>
             )

@@ -64,12 +64,11 @@ const accounts: Account[] = [
 const categories: Category[] = [
   {
     id: 'cat-food',
-    user_id: null,
+    user_id: 'user-1',
     name: 'Alimentation',
     type: 'expense',
     icon: 'Utensils',
     color: '#EF4444',
-    is_system: true,
     sort_order: 1,
   },
 ]
