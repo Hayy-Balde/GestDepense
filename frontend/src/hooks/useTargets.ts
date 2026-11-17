@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/services/api'
+import { useAuthStore } from '@/stores/authStore'
+import { FALLBACK_CURRENCY } from '@/lib/formatters'
 import type { Account } from '@/types/account'
 import type { Caisse } from '@/types'
 
@@ -64,7 +66,7 @@ export function toTargets(accounts: Account[], caisses: Caisse[]): Target[] {
     ...openCaisses(caisses).map((c) => ({
       id: c.id,
       name: c.name,
-      currencyCode: c.currency_code ?? c.source_account?.currency_code ?? 'GNF',
+      currencyCode: c.currency_code ?? c.source_account?.currency_code ?? (useAuthStore.getState().user?.currency_code || FALLBACK_CURRENCY),
       kind: 'caisse' as const,
       available: Number(c.remaining),
     })),

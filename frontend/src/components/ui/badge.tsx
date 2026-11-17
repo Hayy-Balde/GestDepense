@@ -3,16 +3,21 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:ring-offset-2',
+  'inline-flex items-center gap-1 rounded-full border border-transparent px-3 py-1 text-xs font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:ring-offset-2',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-[var(--primary)] text-[var(--primary-foreground)]',
-        secondary: 'border-transparent bg-[var(--secondary)] text-[var(--secondary-foreground)]',
-        destructive: 'border-transparent bg-[var(--destructive)] text-[var(--destructive-foreground)]',
-        success: 'border-transparent bg-[var(--success)] text-[var(--success-foreground)]',
-        warning: 'border-transparent bg-[var(--warning)] text-[var(--warning-foreground)]',
-        outline: 'text-[var(--foreground)] border-[var(--border)]',
+        default: 'bg-primary-soft text-primary-hover',
+        secondary: 'bg-muted text-muted-foreground',
+        destructive: 'bg-expense-soft text-expense',
+        success: 'bg-income-soft text-primary-hover',
+        warning: 'bg-saving-soft text-saving-strong',
+        outline: 'border-border text-foreground',
+        // Sens financier (doublé d'un signe dans le libellé : + / − / ◎)
+        income: 'bg-income-soft text-primary-hover',
+        expense: 'bg-expense-soft text-expense',
+        saving: 'bg-saving-soft text-saving-strong',
+        neutral: 'bg-muted text-muted-foreground',
       },
     },
     defaultVariants: {

@@ -105,14 +105,14 @@ export default function LoginPage() {
               placeholder="000000 ou code de récupération"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
-              className="h-11 text-center tracking-[0.3em] bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="h-11 text-center tracking-[0.3em]"
             />
             <p className="text-xs text-[var(--muted-foreground)]">
               Vous pouvez aussi utiliser l'un de vos codes de récupération.
             </p>
           </div>
 
-          <Button type="submit" disabled={otp.length === 0} className="w-full h-11 rounded-xl text-sm font-semibold shadow-lg shadow-[var(--primary)]/20 transition-shadow">
+          <Button type="submit" disabled={otp.length === 0} className="w-full h-11 text-sm font-semibold transition-shadow">
             Vérifier
           </Button>
 
@@ -157,7 +157,7 @@ export default function LoginPage() {
             <Input
               type="email"
               placeholder="vous@exemple.com"
-              className="pl-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="pl-10 h-11"
               {...register("email", {
                 required: "L'email est requis",
                 pattern: {
@@ -181,7 +181,7 @@ export default function LoginPage() {
             <Input
               type={showPassword ? "text" : "password"}
               placeholder="Votre mot de passe"
-              className="pl-10 pr-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="pl-10 pr-10 h-11"
               {...register("password", {
                 required: "Le mot de passe est requis",
               })}
@@ -221,10 +221,10 @@ export default function LoginPage() {
           </Link>
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="w-full h-11 rounded-xl text-sm font-semibold shadow-lg shadow-[var(--primary)]/20 hover:shadow-[var(--primary)]/30 transition-shadow">
+        <Button type="submit" disabled={isSubmitting} className="w-full h-11 text-sm font-semibold transition-shadow">
           {isSubmitting ? (
             <span className="flex items-center gap-2">
-              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
               Connexion...
             </span>
           ) : (
@@ -247,7 +247,7 @@ export default function LoginPage() {
       <div className="grid grid-cols-1 gap-3">
         <a
           href={`${(import.meta.env.VITE_API_URL || 'http://localhost:12000/api/v1').replace(/\/api\/v1\/?$/, '')}/api/auth/google/redirect`}
-          className="flex items-center justify-center gap-2 h-11 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm font-medium text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors"
+          className="flex items-center justify-center gap-2 h-11 rounded-full border border-[var(--border)] bg-[var(--card)] text-sm font-medium text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>

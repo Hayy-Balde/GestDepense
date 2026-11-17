@@ -4,9 +4,9 @@ import { useToastStore, type Toast } from '@/stores/toastStore'
 import { cn } from '@/lib/utils'
 
 const ICONS: Record<Toast['type'], React.ReactNode> = {
-  success: <CheckCircle2 className="w-4.5 h-4.5 text-emerald-500" />,
-  error: <AlertCircle className="w-4.5 h-4.5 text-red-500" />,
-  info: <Info className="w-4.5 h-4.5 text-indigo-500" />,
+  success: <CheckCircle2 className="w-4.5 h-4.5 text-income" aria-hidden="true" />,
+  error: <AlertCircle className="w-4.5 h-4.5 text-expense" aria-hidden="true" />,
+  info: <Info className="w-4.5 h-4.5 text-primary" aria-hidden="true" />,
 }
 
 export function Toaster() {
@@ -23,7 +23,7 @@ export function Toaster() {
             exit={{ opacity: 0, x: 40 }}
             transition={{ duration: 0.2 }}
             className={cn(
-              'flex items-start gap-3 rounded-xl border p-3.5 shadow-lg',
+              'flex items-start gap-3 rounded-xl border p-3.5 shadow-[0_12px_32px_rgb(30_42_43/0.12)]',
               'bg-[var(--card)] border-[var(--border)]',
             )}
           >

@@ -60,12 +60,11 @@ export default function VerifyEmailPage() {
         transition={{ duration: 0.5 }}
         className="w-full max-w-md"
       >
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-lg shadow-black/5 p-8 text-center relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[var(--primary)] to-[var(--accent)]" />
+        <div className="rounded-[28px] bg-card p-8 shadow-[var(--shadow-soft)] text-center relative overflow-hidden">
 
           {verified ? (
-            <div className="w-14 h-14 rounded-xl bg-[var(--success-bg)] flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 className="w-7 h-7 text-[var(--success)]" />
+            <div className="w-14 h-14 rounded-full bg-income-soft flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 className="w-7 h-7 text-income" />
             </div>
           ) : (
             <div className="w-14 h-14 rounded-xl bg-[var(--primary)]/10 flex items-center justify-center mx-auto mb-4">
@@ -118,7 +117,7 @@ export default function VerifyEmailPage() {
                 <motion.p
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  className="text-sm text-[var(--success)] mb-4 flex items-center justify-center gap-2"
+                  className="text-sm text-income mb-4 flex items-center justify-center gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   Email renvoyé !

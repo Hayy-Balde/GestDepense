@@ -45,15 +45,15 @@ export default function DebtDetailDialog({ debt, onClose, onPay }: Props) {
             <p className="text-[10px] uppercase tracking-wider text-[var(--muted-foreground)]">Initial</p>
             <p className="text-sm font-bold text-[var(--foreground)] mt-0.5">{money(debt.amount, currency)}</p>
           </div>
-          <div className="rounded-lg bg-amber-500/10 px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wider text-amber-600">Reste dû</p>
-            <p className="text-sm font-bold text-amber-600 mt-0.5">
+          <div className="rounded-lg bg-saving-soft px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-saving-strong">Reste dû</p>
+            <p className="text-sm font-bold text-saving-strong mt-0.5">
               {money(debt.remaining_amount, currency)}
             </p>
           </div>
-          <div className="rounded-lg bg-green-500/10 px-3 py-2">
-            <p className="text-[10px] uppercase tracking-wider text-green-600">Remboursé</p>
-            <p className="text-sm font-bold text-green-600 mt-0.5">{money(repaid, currency)}</p>
+          <div className="rounded-lg bg-income-soft px-3 py-2">
+            <p className="text-[10px] uppercase tracking-wider text-income">Remboursé</p>
+            <p className="text-sm font-bold text-income mt-0.5">{money(repaid, currency)}</p>
           </div>
         </div>
 
@@ -63,7 +63,7 @@ export default function DebtDetailDialog({ debt, onClose, onPay }: Props) {
           {debt.due_date && (
             <>
               <span>•</span>
-              <span className={debt.is_overdue && !settled ? 'text-red-500 font-semibold' : ''}>
+              <span className={debt.is_overdue && !settled ? 'text-expense font-semibold' : ''}>
                 Échéance {longDate(debt.due_date)}
               </span>
             </>
@@ -92,7 +92,7 @@ export default function DebtDetailDialog({ debt, onClose, onPay }: Props) {
                   className="flex items-center justify-between gap-3 text-xs px-2.5 py-2 rounded-lg bg-[var(--muted)]/30"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <CheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                    <CheckCircle className="w-3.5 h-3.5 text-income shrink-0" />
                     <span className="font-semibold text-[var(--foreground)]">
                       {money(payment.amount, currency)}
                     </span>
@@ -111,7 +111,7 @@ export default function DebtDetailDialog({ debt, onClose, onPay }: Props) {
           <button
             type="button"
             onClick={() => onPay(debt)}
-            className="w-full py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors cursor-pointer"
+            className="w-full min-h-11 py-2 text-sm font-semibold rounded-full bg-primary text-primary-foreground hover:bg-primary-hover transition-colors cursor-pointer"
           >
             Ajouter un paiement
           </button>

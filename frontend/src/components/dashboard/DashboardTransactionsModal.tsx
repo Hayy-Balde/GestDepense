@@ -7,6 +7,7 @@ import type { Expense } from "../../types/expense";
 import type { Income } from "../../types/income";
 import type { Saving, Caisse } from "../../types";
 import { cn } from "../../lib/utils";
+import { Amount } from "../ui/amount";
 
 export type CardTxnKind =
   | "accounts"
@@ -179,8 +180,8 @@ export function DashboardTransactionsModal({
         {meta && (
           <DialogHeader>
             <div className="flex items-center gap-2">
-              <div className={cn("p-2 rounded-lg", meta.isOutgoing ? "bg-[var(--destructive)]/10" : "bg-[var(--success)]/10")}>
-                <meta.icon className={cn("w-4 h-4", meta.isOutgoing ? "text-[var(--destructive)]" : "text-[var(--success)]")} />
+              <div className={cn("flex h-9 w-9 items-center justify-center rounded-full", meta.isOutgoing ? "bg-expense-soft text-expense" : "bg-income-soft text-income")}>
+                <meta.icon className="w-4 h-4" aria-hidden="true" />
               </div>
               <DialogTitle>{meta.title}</DialogTitle>
             </div>
@@ -198,31 +199,27 @@ export function DashboardTransactionsModal({
           <p className="text-sm text-[var(--destructive)] py-4 text-center">{error}</p>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
-            <Receipt className="w-8 h-8 text-[var(--muted-foreground)]" />
-            <p className="text-sm text-[var(--muted-foreground)]">Aucune transaction</p>
+            <Receipt className="w-8 h-8 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">Aucune transaction</p>
           </div>
         ) : (
           <div className="space-y-1 max-h-[55vh] overflow-y-auto pr-1">
             {rows.map((r) => (
-              <div key={r.id} className="flex items-center gap-3 py-2.5 border-b border-[var(--border)] last:border-b-0">
+              <div key={r.id} className="flex items-center gap-3 py-2.5 border-b border-border last:border-b-0">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-[var(--foreground)] truncate">{r.title}</p>
-                  <p className="text-xs text-[var(--muted-foreground)] truncate">{r.subtitle}</p>
+                  <p className="text-sm font-semibold text-foreground truncate">{r.title}</p>
+                  <p className="text-xs text-muted-foreground truncate">{r.subtitle}</p>
                 </div>
-                <span className={cn("text-sm font-bold shrink-0", r.isOutgoing ? "text-[var(--destructive)]" : "text-[var(--success)]")}>
-                  {r.isOutgoing ? "−" : "+"}{fmt(r.amount)} {currency}
-                </span>
+                <Amount value={r.isOutgoing ? -r.amount : r.amount} currency={currency} className="text-sm shrink-0" />
               </div>
             ))}
           </div>
         )}
 
         {!loading && !error && rows.length > 0 && (
-          <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
-            <span className="text-sm text-[var(--muted-foreground)]">Total</span>
-            <span className={cn("text-base font-bold", total < 0 ? "text-[var(--destructive)]" : "text-[var(--success)]")}>
-              {total < 0 ? "−" : "+"}{fmt(Math.abs(total))} {currency}
-            </span>
+          <div className="flex items-center justify-between border-t border-border pt-3">
+            <span className="text-sm text-muted-foreground">Total</span>
+            <Amount value={total} currency={currency} className="text-base" />
           </div>
         )}
       </DialogContent>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useProfileCurrency, FALLBACK_CURRENCY } from '@/hooks/useProfileCurrency'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { BarChart3, TrendingUp, TrendingDown, PieChart, Calendar, Download, RefreshCw } from 'lucide-react'
@@ -13,7 +14,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/stores/authStore'
-import { CHART_COLORS } from '@/lib/constants'
+import { useChartColors } from '@/hooks/useChartColors'
 import { resolveIcon } from '@/lib/iconMap'
 
 const periods = [
@@ -60,7 +61,7 @@ const PieTooltipContent = ({ active, payload }: { active?: boolean; payload?: To
 }
 
 function formatCurrency(amount: number): string {
-  const currency = useAuthStore.getState().user?.currency_code ?? 'GNF'
+  const currency = useAuthStore.getState().user?.currency_code || FALLBACK_CURRENCY
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: 0 }).format(amount ?? 0)
 }
 
@@ -78,9 +79,14 @@ const ChartSkeleton = () => (
   </div>
 )
 
+/** Axe : 1,2 k, 3,4 M… quelle que soit la devise (l'ancien « / 1 000 000 » affichait 0.0M en euros). */
+const compact = (v: number) => new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 }).format(v)
+
 export default function AnalyticsPage() {
+  const chart = useChartColors()
+  const CHART_COLORS = [chart['chart-1'], chart['chart-3'], chart['chart-2'], chart['chart-4'], chart['chart-6'], chart['chart-5']]
   const navigate = useNavigate()
-  const currency = useAuthStore((s) => s.user?.currency_code ?? 'GNF')
+  const { currency } = useProfileCurrency()
   const locFormatCurrency = (amount: number) =>
     new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: 0 }).format(amount ?? 0)
 
@@ -151,8 +157,8 @@ export default function AnalyticsPage() {
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-indigo-100 dark:bg-indigo-900/30">
-            <BarChart3 className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+          <div className="p-2.5 rounded-xl bg-primary-soft">
+            <BarChart3 className="w-6 h-6 text-primary" />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-[var(--foreground)]">Analytiques</h1>
@@ -191,7 +197,7 @@ export default function AnalyticsPage() {
       </div>
 
       {error && (
-        <div className="flex items-center gap-3 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 text-sm">
+        <div className="flex items-center gap-3 p-4 rounded-lg bg-expense-soft border border-[var(--destructive-border)] text-expense text-sm">
           <span className="flex-1">{error}</span>
           <Button
             variant="ghost"
@@ -222,7 +228,7 @@ export default function AnalyticsPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription className="flex items-center gap-1">
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                <TrendingUp className="w-3.5 h-3.5 text-income" />
                 Revenu moyen/mois
               </CardDescription>
               <CardTitle className="text-xl">{locFormatCurrency(avgIncome)}</CardTitle>
@@ -231,7 +237,7 @@ export default function AnalyticsPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription className="flex items-center gap-1">
-                <TrendingDown className="w-3.5 h-3.5 text-red-500" />
+                <TrendingDown className="w-3.5 h-3.5 text-expense" />
                 Dépense moyenne/mois
               </CardDescription>
               <CardTitle className="text-xl">{locFormatCurrency(avgExpense)}</CardTitle>
@@ -240,7 +246,7 @@ export default function AnalyticsPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription className="flex items-center gap-1">
-                <PieChart className="w-3.5 h-3.5 text-indigo-500" />
+                <PieChart className="w-3.5 h-3.5 text-primary" />
                 Taux d'épargne moyen
               </CardDescription>
               <CardTitle className="text-xl">{savingsRate.toFixed(1)}%</CardTitle>
@@ -249,7 +255,7 @@ export default function AnalyticsPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-amber-500" />
+                <Calendar className="w-3.5 h-3.5 text-saving" />
                 Meilleur mois
               </CardDescription>
               <CardTitle className="text-xl">
@@ -278,21 +284,21 @@ export default function AnalyticsPage() {
                 <AreaChart data={trends} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <defs>
                     <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#16A34A" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#16A34A" stopOpacity={0} />
+                      <stop offset="5%" stopColor={chart['chart-1']} stopOpacity={0.16} />
+                      <stop offset="95%" stopColor={chart['chart-1']} stopOpacity={0} />
                     </linearGradient>
                     <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#EF4444" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
+                      <stop offset="5%" stopColor={chart['chart-2']} stopOpacity={0.16} />
+                      <stop offset="95%" stopColor={chart['chart-2']} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="month" stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} />
-                  <YAxis stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000000).toFixed(1)}M`} />
+                  <CartesianGrid stroke={chart.border} />
+                  <XAxis dataKey="month" stroke={chart['muted-foreground']} tick={{ fontSize: 12 }} />
+                  <YAxis stroke={chart['muted-foreground']} tick={{ fontSize: 12 }} tickFormatter={compact} />
                   <Tooltip content={<ChartTooltipContent />} />
                   <Legend />
-                  <Area type="monotone" dataKey="incomes" name="Revenus" stroke="#16A34A" fill="url(#incomeGrad)" strokeWidth={2} />
-                  <Area type="monotone" dataKey="expenses" name="Dépenses" stroke="#EF4444" fill="url(#expenseGrad)" strokeWidth={2} />
+                  <Area type="monotone" dataKey="incomes" name="Revenus" stroke={chart['chart-1']} fill="url(#incomeGrad)" strokeWidth={3} />
+                  <Area type="monotone" dataKey="expenses" name="Dépenses" stroke={chart['chart-2']} fill="url(#expenseGrad)" strokeWidth={3} />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -341,7 +347,7 @@ export default function AnalyticsPage() {
                         <span className="text-[var(--foreground)]">{item.category}</span>
                       </div>
                       <span className="text-[var(--muted-foreground)]">
-                        {item.percentage}%
+                        {Number(item.percentage).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %
                       </span>
                     </div>
                     )
@@ -394,7 +400,7 @@ export default function AnalyticsPage() {
                         <span className="text-[var(--foreground)]">{item.category}</span>
                       </div>
                       <span className="text-[var(--muted-foreground)]">
-                        {item.percentage}%
+                        {Number(item.percentage).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %
                       </span>
                     </div>
                     )
@@ -418,13 +424,13 @@ export default function AnalyticsPage() {
             ) : (
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={balanceData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="month" stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} />
-                  <YAxis stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000000).toFixed(1)}M`} />
+                  <CartesianGrid stroke={chart.border} />
+                  <XAxis dataKey="month" stroke={chart['muted-foreground']} tick={{ fontSize: 12 }} />
+                  <YAxis stroke={chart['muted-foreground']} tick={{ fontSize: 12 }} tickFormatter={compact} />
                   <Tooltip content={<ChartTooltipContent />} />
                   <Bar dataKey="surplus" name="Solde" radius={[4, 4, 0, 0]}>
                     {balanceData.map((entry, i) => (
-                      <Cell key={i} fill={entry.surplus >= 0 ? '#16A34A' : '#EF4444'} />
+                      <Cell key={i} fill={entry.surplus >= 0 ? chart['chart-1'] : chart['chart-2']} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -446,9 +452,9 @@ export default function AnalyticsPage() {
             ) : (
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={topExpenses} layout="vertical" margin={{ top: 5, right: 30, left: 10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-                  <XAxis type="number" stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000000).toFixed(1)}M`} />
-                  <YAxis type="category" dataKey="category" stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} width={100} />
+                  <CartesianGrid stroke={chart.border} horizontal={false} />
+                  <XAxis type="number" stroke={chart['muted-foreground']} tick={{ fontSize: 12 }} tickFormatter={compact} />
+                  <YAxis type="category" dataKey="category" stroke={chart['muted-foreground']} tick={{ fontSize: 12 }} width={100} />
                   <Tooltip content={<ChartTooltipContent />} />
                   <Bar dataKey="amount" name="Montant" radius={[0, 4, 4, 0]}>
                     {topExpenses.map((entry, i) => (
@@ -476,15 +482,15 @@ export default function AnalyticsPage() {
                 <AreaChart data={trends} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <defs>
                     <linearGradient id="savingsGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0} />
+                      <stop offset="5%" stopColor={chart['chart-3']} stopOpacity={0.16} />
+                      <stop offset="95%" stopColor={chart['chart-3']} stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="month" stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} />
-                  <YAxis stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${(v / 1000000).toFixed(1)}M`} />
+                  <CartesianGrid stroke={chart.border} />
+                  <XAxis dataKey="month" stroke={chart['muted-foreground']} tick={{ fontSize: 12 }} />
+                  <YAxis stroke={chart['muted-foreground']} tick={{ fontSize: 12 }} tickFormatter={compact} />
                   <Tooltip content={<ChartTooltipContent />} />
-                  <Area type="monotone" dataKey="savings" name="Résultat net" stroke="#8B5CF6" fill="url(#savingsGrad)" strokeWidth={2} />
+                  <Area type="monotone" dataKey="savings" name="Résultat net" stroke={chart['chart-3']} fill="url(#savingsGrad)" strokeWidth={3} />
                 </AreaChart>
               </ResponsiveContainer>
             )}

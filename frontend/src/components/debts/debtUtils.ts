@@ -3,6 +3,8 @@ import { fr } from 'date-fns/locale'
 import { format } from 'date-fns'
 import type { Debt, DebtStatus } from '@/types'
 import { formatCurrency as formatAmount } from '@/lib/formatters'
+import { useAuthStore } from '@/stores/authStore'
+import { FALLBACK_CURRENCY } from '@/hooks/useProfileCurrency'
 import { MONTHS } from '@/lib/constants'
 
 export type DebtPeriodMode = 'all' | '30d' | '3m' | '6m' | '1y' | 'month'
@@ -36,9 +38,12 @@ export function monthLabel(value: string): string {
   return `${MONTHS[month - 1] ?? month} ${year}`
 }
 
-export const DEFAULT_CURRENCY = 'GNF'
+/** Devise de configuration (profil), utilisée quand une dette n'en précise pas. */
+export function profileCurrency(): string {
+  return useAuthStore.getState().user?.currency_code || FALLBACK_CURRENCY
+}
 
-export function debtCurrency(debt: Pick<Debt, 'currency_code' | 'account'>, fallback = DEFAULT_CURRENCY): string {
+export function debtCurrency(debt: Pick<Debt, 'currency_code' | 'account'>, fallback = profileCurrency()): string {
   return debt.currency_code || debt.account?.currency_code || fallback
 }
 
@@ -79,9 +84,9 @@ export function isSettled(debt: Pick<Debt, 'status' | 'remaining_amount'>): bool
 }
 
 export function progressTone(progress: number, settled: boolean): string {
-  if (settled) return 'bg-green-500'
-  if (progress >= 50) return 'bg-emerald-500'
-  if (progress > 0) return 'bg-indigo-500'
+  if (settled) return 'bg-primary'
+  if (progress >= 50) return 'bg-primary'
+  if (progress > 0) return 'bg-primary'
   return 'bg-[var(--muted-foreground)]/30'
 }
 

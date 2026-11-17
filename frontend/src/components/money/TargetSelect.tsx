@@ -3,7 +3,7 @@ import { formatCurrency } from '@/lib/formatters'
 import type { Target } from '@/hooks/useTargets'
 
 const SELECT_CLASS =
-  'flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
+  'flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]'
 
 export interface TargetValue {
   account_id?: string | null
@@ -68,7 +68,7 @@ export default function TargetSelect({
     <div className="space-y-1.5">
       <Label htmlFor={id}>
         {label}
-        {required && <span className="text-red-500"> *</span>}
+        {required && <span className="text-expense"> *</span>}
       </Label>
       <select
         id={id}
@@ -98,7 +98,7 @@ export default function TargetSelect({
         )}
       </select>
       {hint && <p className="text-xs text-[var(--muted-foreground)]">{hint}</p>}
-      {error && <p className="text-xs text-red-500 font-medium">{error}</p>}
+      {error && <p className="text-xs text-expense font-medium">{error}</p>}
     </div>
   )
 }

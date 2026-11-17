@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
 import { useForm, useWatch } from 'react-hook-form'
 import { motion } from 'framer-motion'
 import { api } from '../services/api'
-import { useAuthStore } from '../stores/authStore'
 import { useMonthStore } from '../stores/monthStore'
 import { MONTHS, PAYMENT_METHODS, PAYMENT_METHOD_ICONS, PAYMENT_METHODS_BY_ACCOUNT_TYPE, DEFAULT_PAYMENT_METHODS } from '../lib/constants'
 import { resolveIcon } from '../lib/iconMap'
@@ -45,8 +45,7 @@ import {
 
 export default function IncomesPage() {
   const { currentMonth, currentYear, goPrev, goNext, goToToday } = useMonthStore()
-  const { user } = useAuthStore()
-  const currency = user?.currency_code || 'GNF'
+  const { currency } = useProfileCurrency()
 
   const [incomes, setIncomes] = useState<Income[]>([])
   const [stats, setStats] = useState<IncomeStats | null>(null)
@@ -216,7 +215,7 @@ export default function IncomesPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-green-500/10 text-green-500">
+            <div className="p-1.5 rounded-lg bg-income-soft text-income">
               <TrendingUp className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">Revenus</h1>
@@ -227,7 +226,7 @@ export default function IncomesPage() {
         </div>
         <button
           onClick={() => setShowDialog(true)}
-          className="inline-flex items-center space-x-2 px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-lg shadow-sm transition-all duration-200 cursor-pointer"
+          className="inline-flex items-center space-x-2 px-4 min-h-11 py-2 text-sm font-bold text-primary-foreground bg-primary hover:bg-primary-hover rounded-full transition-all duration-200 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Nouveau Revenu</span>
@@ -235,7 +234,7 @@ export default function IncomesPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-400 flex items-center space-x-2">
+        <div className="rounded-xl border border-saving/40 bg-saving-soft px-4 py-3 text-sm text-saving-strong flex items-center space-x-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -250,7 +249,7 @@ export default function IncomesPage() {
         <Card>
           <CardContent className="p-5">
             <p className="text-sm font-medium text-[var(--muted-foreground)]">Total des revenus</p>
-            <p className="text-2xl font-bold text-green-600 mt-1">
+            <p className="text-2xl font-bold text-income mt-1">
               {stats ? fmt(stats.total) : '0'} {currency}
             </p>
             <p className="text-xs text-[var(--muted-foreground)] mt-1">
@@ -263,14 +262,14 @@ export default function IncomesPage() {
             <p className="text-sm font-medium text-[var(--muted-foreground)]">Tendance vs mois dernier</p>
             <div className="flex items-center mt-1 space-x-2">
               {stats && stats.vs_last_month >= 0 ? (
-                <ArrowUpRight className="w-5 h-5 text-green-500" />
+                <ArrowUpRight className="w-5 h-5 text-income" />
               ) : (
-                <ArrowDownRight className="w-5 h-5 text-red-500" />
+                <ArrowDownRight className="w-5 h-5 text-expense" />
               )}
               <p
                 className={cn(
                   'text-2xl font-bold',
-                  stats && stats.vs_last_month >= 0 ? 'text-green-600' : 'text-red-500'
+                  stats && stats.vs_last_month >= 0 ? 'text-income' : 'text-expense'
                 )}
               >
                 {stats ? `${stats.vs_last_month >= 0 ? '+' : ''}${stats.vs_last_month.toFixed(1)}%` : '—'}
@@ -338,7 +337,7 @@ export default function IncomesPage() {
                 className="flex items-center justify-between p-4 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:shadow-sm transition-all"
               >
                 <div className="flex items-center space-x-4 flex-1 min-w-0">
-                  <div className="p-2 rounded-lg bg-green-500/10 text-green-600 shrink-0">
+                  <div className="p-2 rounded-lg bg-income-soft text-income shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -365,16 +364,16 @@ export default function IncomesPage() {
                   </div>
                 </div>
                 <div className="flex items-center space-x-3 shrink-0 ml-4">
-                  <p className="text-sm font-bold text-green-600 whitespace-nowrap">
+                  <p className="text-sm font-bold text-income whitespace-nowrap">
                     +{fmt(income.amount)} {currency}
                   </p>
                   <button
                     onClick={() => setConfirmDeleteId(income.id)}
                     disabled={deletingId === income.id}
-                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-[var(--muted-foreground)] hover:text-red-500 transition-colors cursor-pointer disabled:opacity-50"
+                    className="p-1.5 rounded-lg hover:bg-expense-soft text-[var(--muted-foreground)] hover:text-expense transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {deletingId === income.id ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-red-500" />
+                      <Loader2 className="w-4 h-4 animate-spin text-expense" />
                     ) : (
                       <Trash2 className="w-4 h-4" />
                     )}
@@ -390,7 +389,7 @@ export default function IncomesPage() {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold flex items-center space-x-2">
-              <TrendingUp className="w-5 h-5 text-green-500" />
+              <TrendingUp className="w-5 h-5 text-income" />
               <span>Ajouter un revenu</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -400,7 +399,7 @@ export default function IncomesPage() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5 mt-2">
             {submitError && (
-              <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 flex items-start space-x-3 text-red-600 dark:text-red-400">
+              <div className="p-3.5 rounded-xl bg-expense-soft border border-[var(--destructive-border)] flex items-start space-x-3 text-expense">
                 <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                 <p className="text-xs">{submitError}</p>
               </div>
@@ -415,7 +414,7 @@ export default function IncomesPage() {
                   placeholder="Salaire, Freelance, Vente..."
                 />
                 {errors.title && (
-                  <p className="text-xs text-red-500 font-medium">{errors.title.message}</p>
+                  <p className="text-xs text-expense font-medium">{errors.title.message}</p>
                 )}
               </div>
 
@@ -438,7 +437,7 @@ export default function IncomesPage() {
                   </div>
                 </div>
                 {errors.amount && (
-                  <p className="text-xs text-red-500 font-medium">{errors.amount.message}</p>
+                  <p className="text-xs text-expense font-medium">{errors.amount.message}</p>
                 )}
               </div>
 
@@ -450,7 +449,7 @@ export default function IncomesPage() {
                   {...register('date', { required: 'La date est requise' })}
                 />
                 {errors.date && (
-                  <p className="text-xs text-red-500 font-medium">{errors.date.message}</p>
+                  <p className="text-xs text-expense font-medium">{errors.date.message}</p>
                 )}
               </div>
 
@@ -459,7 +458,7 @@ export default function IncomesPage() {
                 <select
                   id="category_id"
                   {...register('category_id')}
-                  className="flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 >
                   <option value="">-- Choisir une catégorie --</option>
                   {categories.map((cat) => (
@@ -481,7 +480,7 @@ export default function IncomesPage() {
                       }
                     },
                   })}
-                  className="flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 >
                   <option value="">-- Choisir un compte --</option>
                   {accounts.map((acc) => (
@@ -497,7 +496,7 @@ export default function IncomesPage() {
                 <select
                   id="payment_method"
                   {...register('payment_method')}
-                  className="flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 >
                   {availablePaymentMethods.map((m) => (
                     <option key={m.value} value={m.value}>
@@ -523,7 +522,7 @@ export default function IncomesPage() {
                     id="is_recurring"
                     type="checkbox"
                     {...register('is_recurring')}
-                    className="rounded border-[var(--border)] text-green-600 focus:ring-green-500"
+                    className="rounded border-[var(--border)] text-income focus:ring-[var(--ring)]"
                   />
                   <Label htmlFor="is_recurring" className="text-sm cursor-pointer">
                     Revenu récurrent
@@ -556,7 +555,7 @@ export default function IncomesPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex items-center space-x-2 px-5 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-lg shadow-sm disabled:opacity-50 transition-all cursor-pointer"
+                className="flex items-center space-x-2 px-5 min-h-11 py-2 text-sm font-bold text-primary-foreground bg-primary hover:bg-primary-hover rounded-full disabled:opacity-50 transition-all cursor-pointer"
               >
                 {isSubmitting ? (
                   <>

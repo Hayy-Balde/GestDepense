@@ -5,7 +5,8 @@ import { motion } from 'framer-motion'
 import { Wallet, Plus, Pencil, Trash2, AlertCircle, ArrowDownToLine, Lock } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { resolveIcon } from '../lib/iconMap'
-import { useAuthStore } from '../stores/authStore'
+import { useProfileCurrency } from '../hooks/useProfileCurrency'
+import { UnconvertedNote } from '../components/ui/unconverted-note'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog'
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card'
 import { Button } from '../components/ui/button'
@@ -20,13 +21,6 @@ import type { Account } from '../types/account'
 import { MoneyActionModal, DeleteResolutionModal } from '../components/money/MoneyActionModal'
 import type { MoneyActionKind, MoneyEntity } from '../components/money/MoneyActionModal'
 import { useToastStore, getApiErrorMessage } from '../stores/toastStore'
-
-const mockCaisses: Caisse[] = [
-  { id: '1', user_id: '', name: 'Alimentation', budget_amount: 500000, spent_amount: 320000, icon: '🍎', color: '#22C55E', description: null, created_at: '', updated_at: '', remaining: 180000, percentage_used: 64 },
-  { id: '2', user_id: '', name: 'Transport', budget_amount: 200000, spent_amount: 180000, icon: '🚗', color: '#F59E0B', description: null, created_at: '', updated_at: '', remaining: 20000, percentage_used: 90 },
-  { id: '3', user_id: '', name: 'Loisirs', budget_amount: 150000, spent_amount: 45000, icon: '🎮', color: '#3B82F6', description: null, created_at: '', updated_at: '', remaining: 105000, percentage_used: 30 },
-  { id: '4', user_id: '', name: 'Santé', budget_amount: 100000, spent_amount: 20000, icon: '🏥', color: '#8B5CF6', description: null, created_at: '', updated_at: '', remaining: 80000, percentage_used: 20 },
-]
 
 function formatCurrency(amount: number, currency: string): string {
   // return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0 }).format(amount ?? 0) + ' ' + currency
@@ -59,8 +53,7 @@ export default function CaissesPage() {
   const [editingCaisse, setEditingCaisse] = useState<Caisse | null>(null)
   const [moneyAction, setMoneyAction] = useState<{ kind: MoneyActionKind; entity: MoneyEntity } | null>(null)
   const [deleting, setDeleting] = useState<Caisse | null>(null)
-  const { user } = useAuthStore()
-  const currency = user?.currency_code || 'GNF'
+  const { currency, sumInProfile } = useProfileCurrency()
   const { success, error: toastError } = useToastStore()
 
   const { currencies } = useConfig()
@@ -76,8 +69,8 @@ export default function CaissesPage() {
       const { data: accData } = await api.get('/accounts')
       setAccounts(Array.isArray(accData) ? accData : (accData.data || []))
     } catch {
-      setCaisses(mockCaisses)
-      setError("Backend non connecté — affichage des données d'exemple")
+      // Jamais de données fictives : on pourrait « financer » ou supprimer une caisse inexistante.
+      setError("Impossible de charger vos caisses. Vérifiez votre connexion puis réessayez.")
     } finally {
       setLoading(false)
     }
@@ -89,7 +82,7 @@ export default function CaissesPage() {
 
   const openCreate = () => {
     setEditingCaisse(null)
-    reset({ name: '', budget_amount: 0, source_account_id: accounts[0]?.id || '', currency_code: accounts[0]?.currency_code || currency, icon: '🎯', color: '#4F46E5', description: '' })
+    reset({ name: '', budget_amount: 0, source_account_id: accounts[0]?.id || '', currency_code: accounts[0]?.currency_code || currency, icon: '🎯', color: '#2F6F5E', description: '' })
     setDialogOpen(true)
   }
 
@@ -152,16 +145,14 @@ export default function CaissesPage() {
     fetchCaisses()
   }
 
-  const totalBudget = caisses.reduce((s, c) => s + Number(c.budget_amount), 0)
-  const totalSpent = caisses.reduce((s, c) => s + Number(c.spent_amount), 0)
+  // Totaux convertis dans la devise du profil : les caisses peuvent être en devises différentes.
+  const budgetSum = sumInProfile(caisses, (c) => Number(c.budget_amount), (c) => caisseCurrency(c, currency))
+  const spentSum = sumInProfile(caisses, (c) => Number(c.spent_amount), (c) => caisseCurrency(c, currency))
+  const totalBudget = budgetSum.total
+  const totalSpent = spentSum.total
+  const unconverted = Array.from(new Set([...budgetSum.unconverted, ...spentSum.unconverted]))
   const overallPct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0
 
-  const firstCaisse: Caisse = caisses[caisses.length - 1] ?? caisses[0]!
-const summaryCurrency = caisses.length > 0
-    ? new Set(caisses.map((c) => caisseCurrency(c, currency))).size === 1
-      ? caisseCurrency(firstCaisse, currency)
-      : currency
-    : currency
 
   if (loading) {
     return (
@@ -220,13 +211,14 @@ const summaryCurrency = caisses.length > 0
         </div>
       )}
 
+      <UnconvertedNote codes={unconverted} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="p-4 pb-2">
             <CardTitle className="text-sm text-[var(--muted-foreground)] font-medium">Budget total</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <p className="text-2xl font-bold text-[var(--foreground)]">{formatCurrency(totalBudget, summaryCurrency)}</p>
+            <p className="text-2xl font-bold text-[var(--foreground)]">{formatCurrency(totalBudget, currency)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -234,7 +226,7 @@ const summaryCurrency = caisses.length > 0
             <CardTitle className="text-sm text-[var(--muted-foreground)] font-medium">Dépensé total</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">
-            <p className="text-2xl font-bold text-[var(--destructive)]">{formatCurrency(totalSpent, summaryCurrency)}</p>
+            <p className="text-2xl font-bold text-[var(--destructive)]">{formatCurrency(totalSpent, currency)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -426,7 +418,7 @@ const summaryCurrency = caisses.length > 0
               </div>
               <div className="space-y-2">
                 <Label htmlFor="color">Couleur</Label>
-                <Input id="color" type="color" {...register('color')} defaultValue="#4F46E5" className="h-10 p-1 cursor-pointer" />
+                <Input id="color" type="color" {...register('color')} defaultValue="#2F6F5E" className="h-10 p-1 cursor-pointer" />
               </div>
             </div>
             <div className="space-y-2">

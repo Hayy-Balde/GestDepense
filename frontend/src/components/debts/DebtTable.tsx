@@ -59,7 +59,7 @@ export default function DebtTable({ debts, onPay, onEdit, onDelete, onOpenDetail
                       <div className="flex items-center space-x-2.5">
                         <div
                           className={`flex items-center justify-center w-7 h-7 rounded-lg shrink-0 ${
-                            Lent ? 'bg-amber-500/10 text-amber-500' : 'bg-blue-500/10 text-blue-500'
+                            Lent ? 'bg-saving-soft text-saving' : 'bg-primary-soft text-primary'
                           }`}
                         >
                           {Lent ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownLeft className="w-3.5 h-3.5" />}
@@ -85,7 +85,7 @@ export default function DebtTable({ debts, onPay, onEdit, onDelete, onOpenDetail
 
                     <td
                       className={`px-4 py-2.5 whitespace-nowrap text-right text-sm font-bold ${
-                        settled ? 'text-green-600' : 'text-amber-600'
+                        settled ? 'text-income' : 'text-saving-strong'
                       }`}
                     >
                       {money(debt.remaining_amount, currency)}
@@ -109,7 +109,7 @@ export default function DebtTable({ debts, onPay, onEdit, onDelete, onOpenDetail
                         <div
                           className={`flex items-center space-x-1.5 text-xs ${
                             debt.is_overdue && !settled
-                              ? 'text-red-500 font-semibold'
+                              ? 'text-expense font-semibold'
                               : 'text-[var(--muted-foreground)]'
                           }`}
                         >
@@ -149,7 +149,7 @@ export default function DebtTable({ debts, onPay, onEdit, onDelete, onOpenDetail
                           disabled={settled}
                           title="Ajouter un paiement"
                           aria-label="Ajouter un paiement"
-                          className="w-7 h-7 flex items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 disabled:opacity-25 disabled:hover:bg-transparent transition-colors cursor-pointer"
+                          className="w-7 h-7 flex items-center justify-center rounded-lg text-primary hover:bg-primary-soft disabled:opacity-25 disabled:hover:bg-transparent transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -168,7 +168,7 @@ export default function DebtTable({ debts, onPay, onEdit, onDelete, onOpenDetail
                           disabled={busyId === debt.id}
                           title="Supprimer"
                           aria-label="Supprimer la dette"
-                          className="w-7 h-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer disabled:opacity-50"
+                          className="w-7 h-7 flex items-center justify-center rounded-lg text-expense hover:bg-expense-soft transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {busyId === debt.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />

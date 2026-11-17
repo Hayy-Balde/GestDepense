@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
 import { api } from '../services/api'
 import { useMonthStore } from '../stores/monthStore'
 import { useAuthStore } from '../stores/authStore'
@@ -23,7 +24,7 @@ import { cn } from '../lib/utils'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
-import { Progress } from '../components/ui/progress'
+import { CoinRing } from '../components/ui/coin-ring'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { Separator } from '../components/ui/separator'
@@ -37,17 +38,13 @@ import {
 } from '../components/ui/dialog'
 import { useToastStore, getApiErrorMessage } from '../stores/toastStore'
 
+// Mêmes seuils que la pièce (docs/DESIGN.md § 5.2) : 70 % vigilance, 90 % alerte.
 function getStatusInfo(percentage: number, remaining: number): { label: string; variant: 'success' | 'warning' | 'destructive' } {
   if (remaining < 0) return { label: 'Dépassement', variant: 'destructive' }
-  if (percentage >= 100) return { label: 'Budget atteint', variant: 'warning' }
-  if (percentage >= 80) return { label: 'Presque atteint', variant: 'warning' }
+  if (percentage >= 100) return { label: 'Budget atteint', variant: 'destructive' }
+  if (percentage >= 90) return { label: 'Presque atteint', variant: 'destructive' }
+  if (percentage >= 70) return { label: 'Vigilance', variant: 'warning' }
   return { label: 'Dans les clous', variant: 'success' }
-}
-
-function getProgressColor(percentage: number): string {
-  if (percentage < 80) return 'bg-green-500'
-  if (percentage <= 100) return 'bg-amber-500'
-  return 'bg-red-500'
 }
 
 const EMPTY_BY_CATEGORY: BudgetByCategory = {
@@ -63,7 +60,7 @@ const EMPTY_BY_CATEGORY: BudgetByCategory = {
 export default function BudgetsPage() {
   const { currentMonth, currentYear, goPrev, goNext } = useMonthStore()
   const { user } = useAuthStore()
-  const currency = user?.currency_code || 'GNF'
+  const { currency } = useProfileCurrency()
   const { expenseCategories } = useConfig()
   const categoryKeys = Object.keys(expenseCategories)
 
@@ -230,7 +227,7 @@ export default function BudgetsPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-500">
+            <div className="p-1.5 rounded-lg bg-primary-soft text-primary">
               <PiggyBank className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">
@@ -269,7 +266,7 @@ export default function BudgetsPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+        <div className="rounded-xl border border-saving/40 bg-saving-soft px-4 py-3 text-sm text-saving-strong">
           <AlertTriangle className="inline w-4 h-4 mr-1.5 -mt-0.5" />
           {error}
         </div>
@@ -296,7 +293,17 @@ export default function BudgetsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-4">
+              <div className="flex flex-col items-center gap-6 sm:flex-row">
+              <CoinRing
+                value={overviewPercentage}
+                size={96}
+                showValue
+                className="shrink-0"
+                label={byCategory.total_allocated > 0
+                  ? `Budget du mois : ${overviewPercentage} % consommé`
+                  : 'Aucun budget alloué ce mois-ci'}
+              />
+              <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-3">
                 <div>
                   <p className="text-sm text-[var(--muted-foreground)]">Budget total</p>
                   <p className="text-2xl font-bold text-[var(--foreground)]">
@@ -305,7 +312,7 @@ export default function BudgetsPage() {
                 </div>
                 <div>
                   <p className="text-sm text-[var(--muted-foreground)]">Dépensé</p>
-                  <p className="text-2xl font-bold text-red-500">
+                  <p className="text-2xl font-bold text-expense">
                     {fmt(byCategory.total_spent)} {currency}
                   </p>
                 </div>
@@ -314,32 +321,21 @@ export default function BudgetsPage() {
                   <p
                     className={cn(
                       'text-2xl font-bold',
-                      byCategory.total_remaining >= 0 ? 'text-green-500' : 'text-red-500',
+                      byCategory.total_remaining >= 0 ? 'text-income' : 'text-expense',
                     )}
                   >
                     {fmt(byCategory.total_remaining)} {currency}
                   </p>
                 </div>
               </div>
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-[var(--muted-foreground)]">Progression</span>
-                  <span className="font-semibold text-[var(--foreground)]">
-                    {overviewPercentage}%
-                  </span>
-                </div>
-                <Progress
-                  value={Math.min(overviewPercentage, 100)}
-                  indicatorClassName={getProgressColor(overviewPercentage)}
-                />
               </div>
             </CardContent>
           </Card>
 
           {byCategory.categories.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-4 py-16">
-              <div className="p-4 rounded-full bg-purple-500/10">
-                <PiggyBank className="w-10 h-10 text-purple-500" />
+              <div className="p-4 rounded-full bg-primary-soft">
+                <PiggyBank className="w-10 h-10 text-primary" />
               </div>
               <p className="text-lg font-semibold text-[var(--foreground)]">
                 Aucune catégorie à afficher
@@ -376,21 +372,30 @@ export default function BudgetsPage() {
                       initial={{ opacity: 0, y: 16 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.3, delay: i * 0.05 }}
-                      className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-xl"
+                      className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded-2xl"
                     >
-                      <Card className="hover:border-[var(--primary)]/40 hover:shadow-md transition-all h-full">
+                      <Card className="h-full transition-colors hover:bg-surface-subtle">
                         <CardContent className="p-5">
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="flex items-center gap-2">
-                              <div
-                                className="w-3 h-3 rounded-full shrink-0"
-                                style={{ backgroundColor: displayColor }}
-                              />
-                              <span className="text-sm font-semibold text-[var(--foreground)]">
-                                {cat.category.name}
+                          <div className="flex items-center gap-3 mb-4">
+                            <CoinRing
+                              value={cat.is_planned ? cat.percentage_used : 0}
+                              size={52}
+                              tone={cat.is_planned ? 'auto' : 'primary'}
+                              className="shrink-0"
+                              label={cat.is_planned
+                                ? `${cat.category.name} : ${Math.round(cat.percentage_used)} % du budget consommé`
+                                : `${cat.category.name} : pas de budget alloué`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <span className="flex items-center gap-2">
+                                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: displayColor }} aria-hidden="true" />
+                                <span className="truncate text-[15px] font-bold text-foreground">{cat.category.name}</span>
                               </span>
+                              {cat.is_planned && (
+                                <span className="text-xs font-bold tabular-nums text-muted-foreground">{Math.round(cat.percentage_used)} % consommé</span>
+                              )}
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex shrink-0 flex-col items-end gap-1">
                               {cat.transaction_count > 0 && (
                                 <span className="text-xs text-[var(--muted-foreground)] flex items-center gap-1">
                                   <Receipt className="w-3.5 h-3.5" />
@@ -405,7 +410,7 @@ export default function BudgetsPage() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-3 mb-3 text-sm">
+                          <div className="grid grid-cols-3 gap-3 text-sm">
                             <div>
                               <p className="text-[var(--muted-foreground)] text-xs">
                                 {cat.is_planned ? 'Alloué' : 'Planifié'}
@@ -418,7 +423,7 @@ export default function BudgetsPage() {
                             </div>
                             <div>
                               <p className="text-[var(--muted-foreground)] text-xs">Dépensé</p>
-                              <p className={cn('font-semibold', cat.spent_amount > 0 ? 'text-red-500' : 'text-[var(--foreground)]')}>
+                              <p className={cn('font-semibold', cat.spent_amount > 0 ? 'text-expense' : 'text-[var(--foreground)]')}>
                                 {fmt(cat.spent_amount)} {currency}
                               </p>
                             </div>
@@ -430,8 +435,8 @@ export default function BudgetsPage() {
                                   !cat.is_planned
                                     ? 'text-[var(--muted-foreground)]'
                                     : cat.remaining >= 0
-                                      ? 'text-green-500'
-                                      : 'text-red-500',
+                                      ? 'text-income'
+                                      : 'text-expense',
                                 )}
                               >
                                 {cat.is_planned
@@ -443,10 +448,6 @@ export default function BudgetsPage() {
                             </div>
                           </div>
 
-                          <Progress
-                            value={cat.is_planned ? Math.min(cat.percentage_used, 100) : Math.min(cat.spent_amount > 0 ? 100 : 0, 100)}
-                            indicatorClassName={cat.is_planned ? getProgressColor(cat.percentage_used) : 'bg-[var(--muted)]'}
-                          />
                         </CardContent>
                       </Card>
                     </motion.button>
@@ -462,7 +463,7 @@ export default function BudgetsPage() {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold flex items-center space-x-2">
-              <PiggyBank className="w-5 h-5 text-purple-500" />
+              <PiggyBank className="w-5 h-5 text-primary" />
               <span>{budget ? 'Modifier le budget' : 'Nouveau budget'}</span>
             </DialogTitle>
             <DialogDescription>
@@ -602,7 +603,7 @@ export default function BudgetsPage() {
                       {new Date(e.date).toLocaleDateString('fr-FR')}
                     </p>
                   </div>
-                  <span className="text-sm font-bold text-red-500 shrink-0">
+                  <span className="text-sm font-bold text-expense shrink-0">
                     -{fmt(Number(e.amount))} {e.currency_code}
                   </span>
                 </div>

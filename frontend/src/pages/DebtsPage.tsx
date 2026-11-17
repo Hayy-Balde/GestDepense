@@ -6,18 +6,19 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDebts } from '@/hooks/useDebts'
 import { useConfig } from '@/hooks/useConfig'
-import { useAuthStore } from '@/stores/authStore'
 import { useToastStore, getApiErrorMessage } from '@/stores/toastStore'
 import { cn } from '@/lib/utils'
 import type { Debt, DebtFormData, DebtPaymentFormData } from '@/types'
 import DebtSummary from '@/components/debts/DebtSummary'
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
+import { UnconvertedNote } from '@/components/ui/unconverted-note'
 import DebtTable from '@/components/debts/DebtTable'
 import DebtMiniCard from '@/components/debts/DebtMiniCard'
 import DebtFormDialog from '@/components/debts/DebtFormDialog'
 import DebtPaymentDialog from '@/components/debts/DebtPaymentDialog'
 import DebtDetailDialog from '@/components/debts/DebtDetailDialog'
 import {
-  DEFAULT_CURRENCY,
+  debtCurrency,
   currentMonthValue,
   isDebtInPeriod,
   isSettled,
@@ -26,9 +27,8 @@ import {
 import DebtFilters from '@/components/debts/DebtFilters'
 
 export default function DebtsPage() {
-  const { user } = useAuthStore()
   const { debtTypes, currencies } = useConfig()
-  const defaultCurrency = user?.currency_code || DEFAULT_CURRENCY
+  const { currency: defaultCurrency, toProfile } = useProfileCurrency()
 
   const { debts, accounts, caisses, loading, saving, error, create, update, addPayment, remove } = useDebts()
   const { success, error: toastError } = useToastStore()
@@ -64,17 +64,25 @@ export default function DebtsPage() {
 
   const summary = useMemo(
     () =>
+      // Totaux dans la devise du profil : chaque dette est convertie depuis sa devise.
       filteredDebts.reduce(
         (acc, d) => {
-          acc.total += Number(d.amount)
-          acc.remaining += Number(d.remaining_amount)
-          acc.repaid += Number(d.amount) - Number(d.remaining_amount)
           if (d.status !== 'paid') acc.active += 1
+          const from = debtCurrency(d, defaultCurrency)
+          const total = toProfile(Number(d.amount), from)
+          const remaining = toProfile(Number(d.remaining_amount), from)
+          if (total === null || remaining === null) {
+            if (!acc.unconverted.includes(from)) acc.unconverted.push(from)
+            return acc
+          }
+          acc.total += total
+          acc.remaining += remaining
+          acc.repaid += total - remaining
           return acc
         },
-        { total: 0, remaining: 0, repaid: 0, active: 0 }
+        { total: 0, remaining: 0, repaid: 0, active: 0, unconverted: [] as string[] }
       ),
-    [filteredDebts]
+    [filteredDebts, toProfile, defaultCurrency]
   )
 
   const openCreate = () => {
@@ -149,7 +157,7 @@ export default function DebtsPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500">
+            <div className="p-1.5 rounded-lg bg-saving-soft text-saving">
               <HandCoins className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">Dettes</h1>
@@ -158,14 +166,14 @@ export default function DebtsPage() {
             Suivez l'argent que vous avez prêté ou emprunté.
           </p>
         </div>
-        <Button onClick={openCreate} className="bg-indigo-600 text-white hover:bg-indigo-700">
+        <Button onClick={openCreate} className="bg-primary text-primary-foreground hover:bg-primary-hover">
           <Plus className="w-4 h-4 mr-1.5" />
           Nouvelle dette
         </Button>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 dark:border-red-900/40 bg-red-50 dark:bg-red-950/20 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+        <div className="rounded-xl border border-[var(--destructive-border)] bg-expense-soft px-4 py-3 text-sm text-expense">
           {error}
         </div>
       )}
@@ -208,6 +216,7 @@ export default function DebtsPage() {
         settledCount={settledCount}
       />
 
+      <UnconvertedNote codes={summary.unconverted} />
       <DebtSummary
         total={summary.total}
         remaining={summary.remaining}
@@ -232,7 +241,7 @@ export default function DebtsPage() {
                 variant="primary"
                 size="sm"
                 onClick={openCreate}
-                className="bg-indigo-600 text-white hover:bg-indigo-700"
+                className="bg-primary text-primary-foreground hover:bg-primary-hover"
               >
                 <Plus className="w-4 h-4 mr-1" />
                 Créer une dette

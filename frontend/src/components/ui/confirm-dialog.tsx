@@ -30,8 +30,8 @@ export function ConfirmDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-full bg-red-500/10">
-              <AlertTriangle className="w-5 h-5 text-red-500" />
+            <div className="p-2 rounded-full bg-expense-soft">
+              <AlertTriangle className="w-5 h-5 text-expense" aria-hidden="true" />
             </div>
             <DialogTitle>{title}</DialogTitle>
           </div>

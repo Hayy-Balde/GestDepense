@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
 import { useForm, useWatch } from "react-hook-form"
 import { motion } from "framer-motion"
 import { api } from "../services/api"
-import { useAuthStore } from "../stores/authStore"
 import type { Account, AccountFormData, AccountType, AccountSummary } from "../types/account"
 import { useConfig } from "../hooks/useConfig"
 import {
@@ -36,9 +36,8 @@ const TYPE_LUCIDE: Record<AccountType, typeof Building2> = {
 const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 0 }).format(n ?? 0)
 
 export default function AccountsPage() {
-  const { user } = useAuthStore()
   const { accountTypes, currencies } = useConfig()
-  const currency = user?.currency_code || "GNF"
+  const { currency } = useProfileCurrency()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -55,7 +54,7 @@ export default function AccountsPage() {
       type: "bank",
       balance: 0,
       currency_code: currency,
-      color: "#4F46E5",
+      color: "#2F6F5E",
       icon: "Wallet",
       is_active: true,
       credit_limit: null,
@@ -90,7 +89,7 @@ export default function AccountsPage() {
 
   const openCreate = () => {
     setEditingAccount(null)
-    reset({ name: "", type: "bank", balance: 0, currency_code: currency, color: "#4F46E5", icon: "Wallet", is_active: true, credit_limit: null })
+    reset({ name: "", type: "bank", balance: 0, currency_code: currency, color: "#2F6F5E", icon: "Wallet", is_active: true, credit_limit: null })
     setShowForm(true)
   }
 
@@ -141,7 +140,7 @@ export default function AccountsPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-500">
+            <div className="p-1.5 rounded-lg bg-primary-soft text-primary">
               <Building2 className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">Comptes</h1>
@@ -157,7 +156,7 @@ export default function AccountsPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-400 flex items-center gap-2">
+        <div className="rounded-xl border border-saving/40 bg-saving-soft px-4 py-3 text-sm text-saving-strong flex items-center gap-2">
           <AlertTriangle className="w-4 h-4" />
           {error}
         </div>
@@ -297,7 +296,7 @@ export default function AccountsPage() {
                         <button
                           title="Supprimer"
                           onClick={() => setDeleting(account)}
-                          className="p-1.5 rounded-md hover:bg-red-500/10 text-[var(--muted-foreground)] hover:text-red-500 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-md hover:bg-expense-soft text-[var(--muted-foreground)] hover:text-expense transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -328,7 +327,7 @@ export default function AccountsPage() {
             <div className="space-y-2">
               <Label htmlFor="name">Nom du Compte</Label>
               <Input id="name" {...register("name", { required: "Le nom est requis" })} placeholder="Ex: Compte Courant" />
-              {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
+              {errors.name && <p className="text-xs text-expense">{errors.name.message}</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -337,7 +336,7 @@ export default function AccountsPage() {
                 <select
                   id="type"
                   {...register("type")}
-                  className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {accountTypes.map(t => (
                     <option key={t.value} value={t.value}>{t.label}</option>
@@ -356,7 +355,7 @@ export default function AccountsPage() {
                 <select
                   id="currency_code"
                   {...register("currency_code")}
-                  className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {currencies.map(c => (
                     <option key={c.code} value={c.code}>{c.flag} {c.name} ({c.symbol})</option>
@@ -378,7 +377,7 @@ export default function AccountsPage() {
             </div>
 
             <div className="flex items-center space-x-2">
-              <input type="checkbox" id="is_active" {...register("is_active")} className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+              <input type="checkbox" id="is_active" {...register("is_active")} className="h-4 w-4 rounded border-border text-primary focus:ring-[var(--ring)]" />
               <Label htmlFor="is_active" className="mb-0 cursor-pointer">Compte actif</Label>
             </div>
 

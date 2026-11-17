@@ -3,16 +3,21 @@
  */
 
 const currencyConfig: Record<string, { symbol: string; locale: string; decimals: number }> = {
-  GNF: { symbol: 'FG', locale: 'fr-GN', decimals: 0 },
+  // Interface en français : virgule décimale et espaces de milliers pour
+  // toutes les devises (« 1 250,50 $ », pas « 1,250.50 $ »).
+  GNF: { symbol: 'FG', locale: 'fr-FR', decimals: 0 },
   EUR: { symbol: '€', locale: 'fr-FR', decimals: 2 },
-  USD: { symbol: '$', locale: 'en-US', decimals: 2 },
-  GBP: { symbol: '£', locale: 'en-GB', decimals: 2 },
+  USD: { symbol: '$', locale: 'fr-FR', decimals: 2 },
+  GBP: { symbol: '£', locale: 'fr-FR', decimals: 2 },
   XOF: { symbol: 'FCFA', locale: 'fr-FR', decimals: 0 },
 }
 
+/** Devise par défaut côté serveur quand le profil n'en a pas (cf. ReportingCurrency). */
+export const FALLBACK_CURRENCY = 'EUR'
+
 export function formatCurrency(
   amount: number,
-  currency: string = 'GNF',
+  currency: string = FALLBACK_CURRENCY,
   compact: boolean = false
 ): string {
   const config = currencyConfig[currency] ?? { symbol: currency, locale: 'fr-FR', decimals: 2 }
@@ -33,6 +38,11 @@ export function formatCurrency(
   }).format(amount)
 
   return `${formatted} ${config.symbol}`
+}
+
+/** Nombre de décimales d'usage pour une devise (0 pour GNF et XOF). */
+export function currencyDecimals(currency: string): number {
+  return currencyConfig[currency]?.decimals ?? 2
 }
 
 export function formatNumber(value: number, decimals: number = 0): string {

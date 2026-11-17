@@ -67,8 +67,7 @@ export default function ResetPasswordPage() {
   if (!token || !email) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--background)]">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-lg shadow-black/5 p-8 text-center max-w-md relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[var(--destructive)] to-[var(--warning)]" />
+        <div className="rounded-[28px] bg-card p-8 shadow-[var(--shadow-soft)] text-center max-w-md relative overflow-hidden">
           <AlertCircle className="w-12 h-12 text-[var(--destructive)] mx-auto mb-4" />
           <h1 className="text-xl font-bold text-[var(--foreground)] mb-2">Lien invalide</h1>
           <p className="text-sm text-[var(--muted-foreground)] mb-6">
@@ -93,10 +92,9 @@ export default function ResetPasswordPage() {
           animate={{ opacity: 1, scale: 1 }}
           className="w-full max-w-md"
         >
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-lg shadow-black/5 p-8 text-center relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[var(--success)] to-[var(--primary)]" />
-            <div className="w-14 h-14 rounded-xl bg-[var(--success-bg)] flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 className="w-7 h-7 text-[var(--success)]" />
+          <div className="rounded-[28px] bg-card p-8 shadow-[var(--shadow-soft)] text-center relative overflow-hidden">
+            <div className="w-14 h-14 rounded-full bg-income-soft flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 className="w-7 h-7 text-income" />
             </div>
             <h1 className="text-xl font-bold text-[var(--foreground)] mb-2">Mot de passe réinitialisé !</h1>
             <p className="text-sm text-[var(--muted-foreground)]">
@@ -137,7 +135,7 @@ export default function ResetPasswordPage() {
             <Input
               type={showPassword ? "text" : "password"}
               placeholder={PASSWORD_HINT}
-              className="pl-10 pr-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="pl-10 pr-10 h-11"
               {...register("password", {
                 required: "Le mot de passe est requis",
                 validate: (value: string) => passwordPolicyError(value) ?? true,
@@ -166,7 +164,7 @@ export default function ResetPasswordPage() {
             <Input
               type="password"
               placeholder="Répétez le mot de passe"
-              className="pl-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="pl-10 h-11"
               {...register("password_confirmation", {
                 required: "Confirmez le mot de passe",
                 validate: (value) => value === password || "Les mots de passe ne correspondent pas",
@@ -180,10 +178,10 @@ export default function ResetPasswordPage() {
           )}
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="w-full h-11 rounded-xl text-sm font-semibold shadow-lg shadow-[var(--primary)]/20 hover:shadow-[var(--primary)]/30 transition-shadow">
+        <Button type="submit" disabled={isSubmitting} className="w-full h-11 text-sm font-semibold transition-shadow">
           {isSubmitting ? (
             <span className="flex items-center gap-2">
-              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
               Réinitialisation...
             </span>
           ) : (

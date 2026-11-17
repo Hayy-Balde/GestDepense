@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { debtCurrency, money } from './debtUtils'
+import { debtCurrency, profileCurrency, money } from './debtUtils'
 
 interface Props {
   open: boolean
@@ -82,7 +82,7 @@ export default function DebtPaymentDialog({
     }
   })
 
-  const currency = debt ? debtCurrency(debt) : 'GNF'
+  const currency = debt ? debtCurrency(debt) : profileCurrency()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -100,7 +100,7 @@ export default function DebtPaymentDialog({
 
         <form onSubmit={submit} className="space-y-4 mt-2">
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 flex items-start space-x-2 text-red-600 dark:text-red-400">
+            <div className="p-3 rounded-lg bg-expense-soft border border-[var(--destructive-border)] flex items-start space-x-2 text-expense">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <p className="text-sm">{error}</p>
             </div>
@@ -117,7 +117,7 @@ export default function DebtPaymentDialog({
               placeholder="100000"
             />
             {formState.errors.amount && (
-              <p className="text-xs text-red-500 font-medium">Montant invalide.</p>
+              <p className="text-xs text-expense font-medium">Montant invalide.</p>
             )}
           </div>
 
@@ -164,7 +164,7 @@ export default function DebtPaymentDialog({
               type="submit"
               variant="primary"
               disabled={saving}
-              className="bg-indigo-600 text-white hover:bg-indigo-700 inline-flex items-center"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center"
             >
               {saving && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
               Enregistrer

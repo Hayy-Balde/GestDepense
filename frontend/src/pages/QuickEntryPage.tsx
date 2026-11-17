@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
+import type { KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Trash2, Loader2, AlertCircle, ListPlus, Save } from 'lucide-react'
+import { Plus, Trash2, Loader2, AlertCircle, ListPlus, Save, TrendingDown, TrendingUp, Keyboard } from 'lucide-react'
 import QuickEntryRowView, {
+  QUICK_ENTRY_COLUMNS,
   type QuickEntryColumn,
   type QuickEntryFieldErrors,
 } from '@/components/quickEntry/QuickEntryRow'
-import { Card, CardContent } from '@/components/ui/card'
+import QuickEntryEditor from '@/components/quickEntry/QuickEntryEditor'
+import QuickEntryMobileList from '@/components/quickEntry/QuickEntryMobileList'
+import { Amount } from '@/components/ui/amount'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { accountService, categoryService, api, quickEntryService } from '@/services/api'
-import { useAuthStore } from '@/stores/authStore'
 import { useToastStore, getApiErrorMessage } from '@/stores/toastStore'
 import type { Account } from '@/types/account'
 import type { Category, Caisse } from '@/types'
-import type { PaymentMethod } from '@/types/expense'
-import type {
-  QuickEntryErrors,
-  QuickEntryPayload,
-  QuickEntryRow,
-  QuickEntryType,
-} from '@/types/quickEntry'
-import { PAYMENT_METHODS_BY_ACCOUNT_TYPE, DEFAULT_PAYMENT_METHODS } from '@/lib/constants'
+import type { QuickEntryErrors, QuickEntryPayload, QuickEntryRow, QuickEntryType } from '@/types/quickEntry'
+import { localISODate, parseAmount, preferredAccount, sourceCurrency } from '@/lib/entryForm'
+import { defaultPaymentMethod, isBlankRow, patchRow, validateRow } from '@/lib/quickEntryRules'
 import { cn } from '@/lib/utils'
 
 /** Limite alignée sur `QuickEntryController::MAX_ENTRIES`. */
@@ -27,42 +27,27 @@ const MAX_ROWS = 200
 let uidCounter = 0
 const nextUid = () => `qe-${++uidCounter}`
 
-// `slice` plutôt que `split('T')[0]` : sous `noUncheckedIndexedAccess`, l'index
-// d'un tableau est typé `string | undefined`.
-const today = () => new Date().toISOString().slice(0, 10)
-
 /**
- * Premier moyen de paiement autorisé pour un compte. Fonction pure : elle est
- * appelée au chargement des options, avant que `accounts` ne soit en état.
+ * Regroupe les erreurs `entries.<index>.<champ>` renvoyées par l'API.
+ * `rowIndexOf` traduit l'index envoyé en index de ligne affichée, les lignes
+ * vierges n'étant pas envoyées.
  */
-function defaultPaymentMethod(accountId: string, accounts: Account[]): PaymentMethod {
-  const type = accounts.find((a) => a.id === accountId)?.type ?? 'bank'
-  const allowed = PAYMENT_METHODS_BY_ACCOUNT_TYPE[type] ?? DEFAULT_PAYMENT_METHODS
-  return (allowed[0] ?? 'other') as PaymentMethod
-}
-
-/** Accepte la virgule décimale française. */
-const parseAmount = (value: string): number => Number(value.replace(',', '.'))
-
-/** Regroupe les erreurs `entries.<index>.<champ>` renvoyées par l'API. */
-function regroupApiErrors(apiErrors: QuickEntryErrors): Record<number, QuickEntryFieldErrors> {
+function regroupApiErrors(apiErrors: QuickEntryErrors, rowIndexOf: number[]): Record<number, QuickEntryFieldErrors> {
   const mapped: Record<number, QuickEntryFieldErrors> = {}
-
   Object.entries(apiErrors).forEach(([key, messages]) => {
     const match = /^entries\.(\d+)\.(\w+)$/.exec(key)
     if (!match) return
-
-    const line = Number(match[1])
-    const field = match[2] as QuickEntryColumn
-    mapped[line] = { ...(mapped[line] ?? {}), [field]: messages }
+    const line = rowIndexOf[Number(match[1])] ?? Number(match[1])
+    const fieldName = match[2] as QuickEntryColumn
+    mapped[line] = { ...(mapped[line] ?? {}), [fieldName]: messages }
   })
-
   return mapped
 }
 
+const HEADERS = ['#', 'Type', 'Libellé', 'Montant', 'Catégorie', 'Payé depuis / versé sur', 'Date', '']
+
 export default function QuickEntryPage() {
-  const { user } = useAuthStore()
-  const currency = user?.currency_code || 'GNF'
+  const { currency } = useProfileCurrency()
   const { success, error: toastError } = useToastStore()
 
   const [accounts, setAccounts] = useState<Account[]>([])
@@ -76,18 +61,46 @@ export default function QuickEntryPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const tableRef = useRef<HTMLDivElement>(null)
-  // Dépendance d'effet déclenchant le placement du curseur sur la ligne ajoutée.
-  const [focusTicket, setFocusTicket] = useState(0)
-  const shouldFocusLastRow = useRef(false)
+  // Mobile : liste + fenêtre d'édition. Bureau : tableau façon tableur.
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const [editor, setEditor] = useState<{ key: number; mode: 'add' | 'edit'; index?: number; row: QuickEntryRow } | null>(null)
 
-  const expenseCategories = useMemo(
-    () => categories.filter((c) => c.type === 'expense'),
-    [categories]
+  const tableRef = useRef<HTMLDivElement>(null)
+  // Colonne à focaliser sur la dernière ligne au prochain rendu (après un ajout).
+  const pendingFocus = useRef<QuickEntryColumn | null>(null)
+
+  const expenseCategories = useMemo(() => categories.filter((c) => c.type === 'expense'), [categories])
+  const incomeCategories = useMemo(() => categories.filter((c) => c.type === 'income'), [categories])
+
+  const firstCategoryOf = useCallback(
+    (type: QuickEntryType): string => (type === 'expense' ? expenseCategories : incomeCategories)[0]?.id ?? '',
+    [expenseCategories, incomeCategories],
   )
-  const incomeCategories = useMemo(
-    () => categories.filter((c) => c.type === 'income'),
-    [categories]
+
+  /**
+   * Nouvelle ligne. Elle hérite de la dernière ligne du même type : compte,
+   * catégorie, date et moyen de paiement. En saisie répétitive, seuls le
+   * libellé et le montant changent.
+   */
+  const buildRow = useCallback(
+    (type: QuickEntryType, from?: QuickEntryRow, accs: Account[] = accounts): QuickEntryRow => {
+      const accountId = from?.account_id || preferredAccount(accs, currency)?.id || ''
+      const caisseId = type === 'expense' ? from?.caisse_id ?? '' : ''
+      return {
+        uid: nextUid(),
+        type,
+        title: '',
+        amount: '',
+        date: from?.date || localISODate(),
+        account_id: caisseId ? '' : accountId,
+        category_id: from?.category_id ?? '',
+        caisse_id: caisseId,
+        payment_method: from?.payment_method || defaultPaymentMethod(accountId, caisseId, accs),
+        status: from?.status ?? 'completed',
+        description: '',
+      }
+    },
+    [accounts, currency],
   )
 
   useEffect(() => {
@@ -95,168 +108,108 @@ export default function QuickEntryPage() {
       .then(([accountsRes, categoriesRes, caissesRes]) => {
         const unwrap = (payload: unknown): unknown[] =>
           Array.isArray(payload) ? payload : ((payload as { data?: unknown[] })?.data ?? [])
-
-        const accs = unwrap(accountsRes.data) as Account[]
+        const accs = (unwrap(accountsRes.data) as Account[]).filter((a) => a.is_active !== false)
         const cats = unwrap(categoriesRes.data) as Category[]
 
         setAccounts(accs)
         setCategories(cats)
         setCaisses((unwrap(caissesRes.data) as Caisse[]).filter((c) => c.status !== 'closed'))
 
-        // La première ligne est amorcée ici, et non dans un effet séparé : cela
-        // évite un rendu supplémentaire, et laisse le tableau vide après une
-        // remise à zéro volontaire.
-        const firstAccount = accs[0]
-        if (firstAccount) {
-          setRows([
-            {
-              uid: nextUid(),
-              type: 'expense',
-              title: '',
-              amount: '',
-              date: today(),
-              account_id: firstAccount.id,
-              category_id: cats.find((c) => c.type === 'expense')?.id ?? '',
-              caisse_id: '',
-              payment_method: defaultPaymentMethod(firstAccount.id, accs),
-              status: 'completed',
-              description: '',
-            },
-          ])
+        // Première ligne amorcée ici (et non dans un effet) : le tableau reste
+        // vide après un « Tout effacer » volontaire.
+        if (accs[0]) {
+          setRows([{ ...buildRow('expense', undefined, accs), category_id: cats.find((c) => c.type === 'expense')?.id ?? '' }])
         }
       })
-      .catch(() => {
-        setOptionsError('Impossible de charger les comptes, catégories et caisses.')
-      })
+      .catch(() => setOptionsError('Impossible de charger vos comptes, catégories et caisses.'))
       .finally(() => setLoadingOptions(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement initial unique
   }, [])
 
-  const focusLastRow = useCallback(() => {
-    shouldFocusLastRow.current = true
-    setFocusTicket((ticket) => ticket + 1)
-  }, [])
-
-  // Place le curseur sur la ligne venant d'être ajoutée.
+  // Place le curseur sur la ligne qui vient d'être ajoutée.
   useEffect(() => {
-    if (focusTicket === 0 || !shouldFocusLastRow.current) return
+    const column = pendingFocus.current
+    if (!column) return
+    pendingFocus.current = null
+    const lines = tableRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-row]')
+    lines?.[lines.length - 1]?.querySelector<HTMLElement>(`[data-col="${column}"]`)?.focus()
+  }, [rows])
 
-    const body = tableRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-row]')
-    const last = body?.[body.length - 1]
-    last?.querySelector<HTMLInputElement>('input[data-col="title"]')?.focus()
-    shouldFocusLastRow.current = false
-  }, [focusTicket, rows])
-
-  /**
-   * Construit une ligne. Une ligne neuve hérite du compte et du moyen de
-   * paiement de la dernière ligne du même type : en saisie repetitive, on
-   * change le montant et le libellé, pas le compte.
-   */
-  const buildRow = useCallback(
-    (type: QuickEntryType, from?: QuickEntryRow): QuickEntryRow => {
-      const accountId = from?.account_id || accounts[0]?.id || ''
-
-      return {
-        uid: nextUid(),
-        type,
-        title: '',
-        amount: '',
-        date: today(),
-        account_id: accountId,
-        category_id: from?.category_id ?? '',
-        caisse_id: '',
-        payment_method: from?.payment_method ?? defaultPaymentMethod(accountId, accounts),
-        status: from?.status ?? 'completed',
-        description: '',
-      }
-    },
-    [accounts]
-  )
-
-  /** Première catégorie d'un type, pour ne jamais proposer une ligne sans catégorie. */
-  const firstCategoryOf = useCallback(
-    (type: QuickEntryType): string =>
-      (type === 'expense' ? expenseCategories : incomeCategories)[0]?.id ?? '',
-    [expenseCategories, incomeCategories]
-  )
-
-  const insertRow = useCallback((at: number, row: QuickEntryRow) => {
-    setRows((current) => {
-      if (current.length >= MAX_ROWS) return current
-      const copy = [...current]
-      copy.splice(at, 0, row)
-      return copy
-    })
-    setRowErrors({})
-  }, [])
-
-  const addRow = useCallback(
-    (type: QuickEntryType) => {
+  const appendRow = useCallback(
+    (type: QuickEntryType, focusColumn: QuickEntryColumn = 'title', after?: number) => {
       if (rows.length >= MAX_ROWS) {
         toastError(`Limite de ${MAX_ROWS} lignes atteinte.`)
         return
       }
-
-      const last = rows[rows.length - 1]
-      const source = last?.type === type ? last : undefined
-      const row = buildRow(type, source)
-
-      // Une ligne créée seule n'hérite d'aucune catégorie : on en propose une
-      // directement, plutôt que de laisser un select vide à remplir.
+      const reference = after !== undefined ? rows[after] : [...rows].reverse().find((r) => r.type === type)
+      const row = buildRow(type, reference?.type === type ? reference : undefined)
       if (!row.category_id) row.category_id = firstCategoryOf(type)
 
-      insertRow(rows.length, row)
-      focusLastRow()
+      const at = after !== undefined ? after + 1 : rows.length
+      setRows((current) => [...current.slice(0, at), row, ...current.slice(at)])
+      setRowErrors({})
+      if (at === rows.length) pendingFocus.current = focusColumn
     },
-    [rows, buildRow, insertRow, firstCategoryOf, focusLastRow, toastError]
-  )
-
-  const duplicateRow = useCallback(
-    (index: number) => {
-      const source = rows[index]
-      if (!source) return
-
-      if (rows.length >= MAX_ROWS) {
-        toastError(`Limite de ${MAX_ROWS} lignes atteinte.`)
-        return
-      }
-
-      insertRow(index + 1, buildRow(source.type, source))
-      focusLastRow()
-    },
-    [rows, buildRow, insertRow, focusLastRow, toastError]
+    [rows, buildRow, firstCategoryOf, toastError],
   )
 
   const updateRow = useCallback(
     (index: number, patch: Partial<QuickEntryRow>) => {
-      setRows((current) =>
-        current.map((row, i) => {
-          if (i !== index) return row
-
-          const next = { ...row, ...patch }
-
-          // Changer de type doit changer la catégorie : une catégorie de
-          // dépense n'existe pas dans la liste des revenus, et le select
-          // afficherait une valeur vide non signalée.
-          if (patch.type && patch.type !== row.type) {
-            next.category_id = firstCategoryOf(patch.type)
-            next.caisse_id = ''
-          }
-
-          if (patch.account_id && patch.account_id !== row.account_id) {
-            next.payment_method = defaultPaymentMethod(patch.account_id, accounts)
-          }
-
-          return next
-        })
-      )
+      setRows((current) => current.map((row, i) => (i === index ? patchRow(row, patch, { accounts, firstCategoryOf, defaultAccountId: preferredAccount(accounts, currency)?.id }) : row)))
+      // L'erreur d'une ligne disparaît dès qu'on la corrige.
+      setRowErrors((current) => {
+        if (!current[index]) return current
+        const copy = { ...current }
+        delete copy[index]
+        return copy
+      })
     },
-    [firstCategoryOf, accounts]
+    [firstCategoryOf, accounts, currency],
   )
 
   const removeRow = useCallback((index: number) => {
-    setRows((current) => (current.length === 1 ? current : current.filter((_, i) => i !== index)))
+    // Supprimer la dernière ligne la remplace par une ligne vierge, prête à saisir.
+    setRows((current) =>
+      current.length === 1
+        ? [{ ...buildRow('expense'), category_id: firstCategoryOf('expense') }]
+        : current.filter((_, i) => i !== index),
+    )
     setRowErrors({})
-  }, [])
+  }, [buildRow, firstCategoryOf])
+
+  /** Mobile : ouvre la fenêtre sur une nouvelle écriture, pré-remplie comme la dernière du même type. */
+  const openAdd = useCallback(
+    (type: QuickEntryType, from?: QuickEntryRow) => {
+      if (rows.filter((r) => !isBlankRow(r)).length >= MAX_ROWS) {
+        toastError(`Limite de ${MAX_ROWS} lignes atteinte.`)
+        return
+      }
+      const reference = from ?? [...rows].reverse().find((r) => r.type === type && !isBlankRow(r))
+      const row = buildRow(type, reference)
+      if (!row.category_id) row.category_id = firstCategoryOf(type)
+      setEditor({ key: Date.now(), mode: 'add', row })
+    },
+    [rows, buildRow, firstCategoryOf, toastError],
+  )
+
+  const saveFromEditor = useCallback(
+    (row: QuickEntryRow, addAnother: boolean) => {
+      if (!editor) return
+      if (editor.mode === 'edit' && editor.index !== undefined) {
+        const at = editor.index
+        setRows((current) => current.map((r, i) => (i === at ? row : r)))
+        setRowErrors((current) => Object.fromEntries(Object.entries(current).filter(([k]) => Number(k) !== at)))
+      } else {
+        // Les lignes vierges d'amorce n'ont pas de sens dans la liste mobile.
+        setRows((current) => [...current.filter((r) => !isBlankRow(r)), row])
+        setRowErrors({})
+      }
+      setSubmitError(null)
+      if (addAnother) openAdd(row.type, row)
+      else setEditor(null)
+    },
+    [editor, openAdd],
+  )
 
   const clearAll = useCallback(() => {
     setRows([])
@@ -264,40 +217,41 @@ export default function QuickEntryPage() {
     setSubmitError(null)
   }, [])
 
-  /** `Entrée` passe à la ligne suivante sur la même colonne, comme un tableur. */
-  const moveDown = useCallback((column: QuickEntryColumn) => {
-    const body = tableRef.current?.querySelectorAll('tr[data-row]')
-    if (!body) return
-
-    const current = Array.from(body).findIndex((line) => line.contains(document.activeElement))
-    body[current + 1]?.querySelector<HTMLElement>(`[data-col="${column}"]`)?.focus()
-  }, [])
-
   /**
-   * Validation locale. L'API valide de nouveau, mais bloquer ici évite un
-   * aller-retour réseau pour la plupart des fautes de frappe.
+   * `Entrée` descend d'une ligne sur la même colonne, comme un tableur ; sur
+   * la dernière ligne, elle en crée une nouvelle du même type.
    */
+  const moveDown = useCallback(
+    (column: QuickEntryColumn) => {
+      const lines = tableRef.current?.querySelectorAll('tr[data-row]')
+      if (!lines) return
+      const current = Array.from(lines).findIndex((line) => line.contains(document.activeElement))
+      const next = lines[current + 1]
+      if (next) {
+        next.querySelector<HTMLElement>(`[data-col="${column}"]`)?.focus()
+      } else if (rows[current]) {
+        appendRow(rows[current].type, column === 'amount' ? 'title' : column)
+      }
+    },
+    [rows, appendRow],
+  )
+
+  /** Validation locale ; l'API revalide, mais on évite un aller-retour pour une faute de frappe. */
   const validate = useCallback(() => {
     const errors: Record<number, QuickEntryFieldErrors> = {}
     const payloads: QuickEntryPayload[] = []
+    const rowIndexOf: number[] = []
 
     rows.forEach((row, index) => {
-      const line: QuickEntryFieldErrors = {}
+      if (isBlankRow(row)) return
+      const line = validateRow(row)
       const amount = parseAmount(row.amount)
-
-      if (!row.title.trim()) line.title = ['Le libellé est requis.']
-      if (!Number.isFinite(amount) || amount <= 0) line.amount = ['Le montant doit être supérieur à 0.']
-      if (!row.date) line.date = ['La date est requise.']
-      if (!row.account_id && !(row.type === 'expense' && row.caisse_id)) {
-        line.account_id = ['Choisissez un compte ou une caisse.']
-      }
-      if (!row.category_id) line.category_id = ['Choisissez une catégorie.']
 
       if (Object.keys(line).length > 0) {
         errors[index] = line
         return
       }
-
+      rowIndexOf.push(index)
       payloads.push({
         type: row.type,
         title: row.title.trim(),
@@ -308,50 +262,48 @@ export default function QuickEntryPage() {
         caisse_id: row.caisse_id || null,
         payment_method: row.payment_method || null,
         status: row.status,
-        description: row.description,
+        description: row.description.trim(),
       })
     })
-
-    return { payloads, errors }
+    return { payloads, errors, rowIndexOf }
   }, [rows])
 
   const onSubmit = async () => {
+    if (isSubmitting || rows.length === 0) return
     setSubmitError(null)
+    const { payloads, errors, rowIndexOf } = validate()
 
-    const { payloads, errors } = validate()
+    if (payloads.length === 0 && Object.keys(errors).length === 0) {
+      setSubmitError('Rien à enregistrer : saisissez au moins un libellé et un montant.')
+      tableRef.current?.querySelector<HTMLElement>('input[data-col="title"]')?.focus()
+      return
+    }
 
     if (Object.keys(errors).length > 0) {
       setRowErrors(errors)
-      setSubmitError('Corrigez les lignes en rouge avant d’enregistrer.')
-
+      const count = Object.keys(errors).length
+      setSubmitError(`${count} ligne${count > 1 ? 's' : ''} à compléter avant d’enregistrer.`)
       const firstBad = Math.min(...Object.keys(errors).map(Number))
       const lines = tableRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-row]')
       lines?.[firstBad]?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-
       return
     }
 
     setRowErrors({})
     setIsSubmitting(true)
-
     try {
       const response = await quickEntryService.create(payloads)
       const created = (response.data as { created?: { total: number } }).created
-
-      success(
-        (response.data as { message?: string })?.message ??
-          `${created?.total ?? payloads.length} écriture(s) enregistrée(s).`
-      )
-      clearAll()
+      success((response.data as { message?: string })?.message ?? `${created?.total ?? payloads.length} écriture(s) enregistrée(s).`)
+      // On repart d'une ligne neuve, prête à saisir.
+      setRows([{ ...buildRow('expense'), category_id: firstCategoryOf('expense') }])
+      pendingFocus.current = 'title'
     } catch (err: unknown) {
-      // L'API renvoie `entries.<index>.<champ>` ; rien n'a été écrit, on peut
-      // donc afficher ces erreurs sur les lignes sans rien recharger.
-      const apiErrors = (err as { response?: { data?: { errors?: QuickEntryErrors } } }).response
-        ?.data?.errors
-
+      // Rien n'a été écrit (envoi atomique) : on affiche les erreurs sur les lignes.
+      const apiErrors = (err as { response?: { data?: { errors?: QuickEntryErrors } } }).response?.data?.errors
       if (apiErrors && typeof apiErrors === 'object') {
-        setRowErrors(regroupApiErrors(apiErrors))
-        setSubmitError('Aucune écriture enregistrée : certaines lignes sont invalides.')
+        setRowErrors(regroupApiErrors(apiErrors, rowIndexOf))
+        setSubmitError('Rien n’a été enregistré : certaines lignes sont refusées.')
       } else {
         setSubmitError(getApiErrorMessage(err, 'Erreur lors de l’enregistrement.'))
       }
@@ -360,214 +312,260 @@ export default function QuickEntryPage() {
     }
   }
 
+  /** Totaux par devise : additionner des euros et des francs guinéens n'aurait pas de sens. */
   const totals = useMemo(() => {
-    let expenses = 0
-    let incomes = 0
-
+    const byCurrency = new Map<string, { expenses: number; incomes: number }>()
     rows.forEach((row) => {
       const amount = parseAmount(row.amount)
       if (!Number.isFinite(amount) || amount <= 0) return
-
-      if (row.type === 'expense') expenses += amount
-      else incomes += amount
+      const cur = sourceCurrency({ account_id: row.account_id, caisse_id: row.caisse_id }, accounts, caisses, currency)
+      const entry = byCurrency.get(cur) ?? { expenses: 0, incomes: 0 }
+      if (row.type === 'expense') entry.expenses += amount
+      else entry.incomes += amount
+      byCurrency.set(cur, entry)
     })
+    return { byCurrency: Array.from(byCurrency.entries()) }
+  }, [rows, accounts, caisses, currency])
 
-    return { expenses, incomes, net: incomes - expenses }
-  }, [rows])
-
-  const formatAmount = (value: number) =>
-    `${value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
-
+  const filledRows = rows.filter((r) => !isBlankRow(r))
+  const expenseCount = filledRows.filter((r) => r.type === 'expense').length
+  const incomeCount = filledRows.length - expenseCount
+  const blankCount = rows.length - filledRows.length
   const errorCount = Object.keys(rowErrors).length
-  const columnHeaders = [
-    'Type', 'Libellé', 'Montant', 'Date', 'Compte', 'Catégorie', 'Caisse', 'Paiement', 'Total', '',
-  ]
+
+  // Ctrl / ⌘ + Entrée enregistre depuis n'importe quel champ.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      void onSubmit()
+    }
+  }
 
   if (loadingOptions) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 space-y-4">
-        <Loader2 className="w-8 h-8 text-[var(--primary)] animate-spin" />
-        <p className="text-sm text-[var(--muted-foreground)]">Chargement des options…</p>
+      <div className="flex flex-col items-center justify-center py-24 gap-3" aria-live="polite">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">Chargement…</p>
       </div>
     )
   }
 
   if (optionsError) {
     return (
-      <div className="p-6">
-        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 flex items-start gap-3 text-red-600 dark:text-red-400">
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <div>
-            <h2 className="font-semibold text-sm">Erreur d’initialisation</h2>
-            <p className="text-xs mt-1">{optionsError}</p>
-          </div>
-        </div>
+      <div role="alert" className="p-4 rounded-xl bg-expense-soft text-expense flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="text-sm font-semibold">{optionsError}</p>
       </div>
     )
   }
 
+  const addButton = (type: QuickEntryType) => (
+    <button
+      type="button"
+      onClick={() => appendRow(type)}
+      className={cn(
+        'inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+        type === 'expense'
+          ? 'border-[var(--destructive-border)] text-expense hover:bg-expense-soft'
+          : 'border-income/40 text-income hover:bg-income-soft',
+      )}
+    >
+      <Plus className="h-4 w-4" aria-hidden="true" />
+      {type === 'expense' ? <TrendingDown className="h-4 w-4" aria-hidden="true" /> : <TrendingUp className="h-4 w-4" aria-hidden="true" />}
+      {type === 'expense' ? 'Dépense' : 'Revenu'}
+    </button>
+  )
+
   return (
-    <div className="p-6 space-y-6 animate-in fade-in duration-300">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-500">
-              <ListPlus className="w-5 h-5" />
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">
-              Saisie rapide
-            </h1>
-          </div>
-          <p className="text-sm text-[var(--muted-foreground)] mt-1">
-            Enregistrez plusieurs dépenses et revenus d’un coup. L’envoi est atomique : rien
-            n’est écrit tant qu’une seule ligne est invalide.
-          </p>
+    <div className="space-y-5 animate-in fade-in duration-300" onKeyDown={onKeyDown}>
+      <header className="flex flex-col gap-1">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary-hover">
+            <ListPlus className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h1 className="text-[26px] font-extrabold tracking-tight text-foreground sm:text-[30px]">Saisie rapide</h1>
         </div>
+        <p className="text-sm text-muted-foreground">
+          Plusieurs dépenses et revenus d’un coup, comme dans un tableur. Rien n’est enregistré tant
+          qu’une ligne est incomplète.
+        </p>
+      </header>
 
-        <button
-          type="button"
-          onClick={() => addRow('expense')}
-          className="inline-flex items-center justify-center gap-2 rounded-md font-medium text-sm px-4 py-2 text-white bg-red-600 hover:bg-red-700 transition-colors shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Ligne dépense</span>
-        </button>
-      </div>
-
-      <Card>
-        <CardContent className="p-0">
-          <div ref={tableRef} className="overflow-x-auto">
-            <table className="w-full text-sm" aria-label="Lignes de saisie rapide">
-              <thead>
-                <tr className="border-b border-[var(--border)] bg-[var(--muted)]/40">
-                  {columnHeaders.map((label, position) => (
-                    <th
-                      key={label || `col-${position}`}
-                      scope="col"
-                      className={cn(
-                        'px-2 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] text-left whitespace-nowrap',
-                        position === 8 && 'text-right'
-                      )}
-                    >
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => (
-                  <QuickEntryRowView
-                    key={row.uid}
-                    row={row}
-                    index={index}
-                    accounts={accounts}
-                    categories={row.type === 'expense' ? expenseCategories : incomeCategories}
-                    caisses={caisses}
-                    errors={rowErrors[index] ?? {}}
-                    onChange={(patch) => updateRow(index, patch)}
-                    onRemove={() => removeRow(index)}
-                    onDuplicate={() => duplicateRow(index)}
-                    onMoveDown={moveDown}
-                  />
+      {isMobile ? (
+        <QuickEntryMobileList
+          rows={rows}
+          errors={rowErrors}
+          accounts={accounts}
+          caisses={caisses}
+          categories={categories}
+          currency={currency}
+          onAdd={(type) => openAdd(type)}
+          onOpen={(index) => {
+            const row = rows[index]
+            if (row) setEditor({ key: Date.now(), mode: 'edit', index, row })
+          }}
+        />
+      ) : (
+      <section className="rounded-[var(--radius-2xl)] bg-card dark:shadow-card">
+        <div ref={tableRef} className="overflow-x-auto">
+          <table className="w-full min-w-[1080px] text-sm" aria-label="Lignes de saisie rapide">
+            <colgroup>
+              {/* Le libellé prend toute la place restante ; les autres colonnes sont au plus juste. */}
+              <col className="w-[44px]" />
+              <col className="w-[80px]" />
+              <col />
+              <col className="w-[150px]" />
+              <col className="w-[160px]" />
+              <col className="w-[176px]" />
+              <col className="w-[142px]" />
+              <col className="w-[120px]" />
+            </colgroup>
+            <thead>
+              <tr className="border-b border-border">
+                {HEADERS.map((label, i) => (
+                  <th
+                    key={label || `col-${i}`}
+                    scope="col"
+                    className={cn('px-0 pb-2 pt-4 pr-2 text-left text-xs font-bold text-muted-foreground whitespace-nowrap', i === 0 && 'pl-3')}
+                  >
+                    {label === '#' ? <span className="sr-only">Numéro de ligne</span> : label}
+                    {label === '#' && <span aria-hidden="true">#</span>}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </div>
-
-          {rows.length === 0 && (
-            <p className="p-8 text-center text-sm text-[var(--muted-foreground)]">
-              Aucune ligne. Utilisez « Ligne dépense » ou « Ligne revenu » pour commencer.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => addRow('income')}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 px-3 py-1.5 text-xs font-semibold hover:bg-emerald-500/10 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Ligne revenu
-          </button>
-          <button
-            type="button"
-            onClick={clearAll}
-            disabled={rows.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)] hover:bg-[var(--muted)] transition-colors disabled:opacity-40 disabled:pointer-events-none"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            Tout effacer
-          </button>
-          {errorCount > 0 && (
-            <span className="text-xs font-semibold text-red-500">
-              {errorCount} ligne(s) à corriger
-            </span>
-          )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <QuickEntryRowView
+                  key={row.uid}
+                  row={row}
+                  index={index}
+                  accounts={accounts}
+                  categories={row.type === 'expense' ? expenseCategories : incomeCategories}
+                  caisses={caisses}
+                  currency={currency}
+                  errors={rowErrors[index] ?? {}}
+                  onChange={(patch) => updateRow(index, patch)}
+                  onRemove={() => removeRow(index)}
+                  onDuplicate={() => appendRow(row.type, 'title', index)}
+                  onMoveDown={moveDown}
+                />
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={QUICK_ENTRY_COLUMNS} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                    Aucune ligne. Ajoutez une dépense ou un revenu pour commencer.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
-
-        <div className="flex flex-wrap items-center gap-5">
-          <dl className="text-xs space-y-0.5">
-            <div className="flex gap-2 justify-end">
-              <dt className="text-red-500">Dépenses</dt>
-              <dd className="font-semibold tabular-nums text-red-500">− {formatAmount(totals.expenses)}</dd>
-            </div>
-            <div className="flex gap-2 justify-end">
-              <dt className="text-emerald-600">Revenus</dt>
-              <dd className="font-semibold tabular-nums text-emerald-600">+ {formatAmount(totals.incomes)}</dd>
-            </div>
-            <div className="flex gap-2 justify-end border-t border-[var(--border)] pt-1">
-              <dt className="text-[var(--muted-foreground)]">Solde</dt>
-              <dd
-                className={cn(
-                  'font-bold tabular-nums',
-                  totals.net >= 0 ? 'text-emerald-600' : 'text-red-500'
-                )}
-              >
-                {totals.net >= 0 ? '+' : '−'} {formatAmount(Math.abs(totals.net))}
-              </dd>
-            </div>
-          </dl>
-
-          <button
-            type="button"
-            onClick={onSubmit}
-            disabled={isSubmitting || rows.length === 0}
-            className="inline-flex items-center gap-2 rounded-md font-bold text-sm px-5 py-2.5 text-white bg-[var(--primary)] hover:opacity-90 transition-all disabled:opacity-50 disabled:pointer-events-none"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Enregistrement…</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" />
-                <span>Enregistrer{rows.length > 0 ? ` (${rows.length})` : ''}</span>
-              </>
-            )}
-          </button>
+        <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-3">
+          {addButton('expense')}
+          {addButton('income')}
+          <span className="ml-auto hidden items-center gap-1.5 text-xs text-muted-foreground md:flex">
+            <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+            <kbd className="rounded border border-border px-1">Entrée</kbd> ligne suivante ·
+            <kbd className="rounded border border-border px-1">Ctrl</kbd>+<kbd className="rounded border border-border px-1">Entrée</kbd> enregistrer
+          </span>
         </div>
-      </div>
-
-      {submitError && (
-        <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 flex items-start gap-3 text-red-600 dark:text-red-400">
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <p className="text-xs">{submitError}</p>
-        </div>
+      </section>
       )}
 
-      <p className="text-xs text-[var(--muted-foreground)]">
-        <kbd className="px-1 py-0.5 rounded border border-[var(--border)]">Entrée</kbd> passe à
-        la ligne suivante sur la même colonne, comme dans un tableur. Le bouton duplication
-        recopie compte, catégorie et moyen de paiement pour saisir une série d’écritures
-        similaires. Maximum {MAX_ROWS} lignes par envoi.{' '}
-        <Link to="/depenses" className="underline underline-offset-2">Voir les dépenses</Link>
+      {/* Barre récapitulative : toujours visible pendant la saisie */}
+      <div className="sticky bottom-24 z-20 lg:bottom-6">
+        <div className="flex flex-col gap-3 rounded-[var(--radius-2xl)] border border-border bg-card p-4 shadow-[0_12px_32px_rgb(0_0_0/0.12)] md:flex-row md:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-foreground">
+              {filledRows.length} ligne{filledRows.length > 1 ? 's' : ''} à enregistrer
+              <span className="font-semibold text-muted-foreground">
+                {' '}· {expenseCount} dépense{expenseCount > 1 ? 's' : ''} · {incomeCount} revenu{incomeCount > 1 ? 's' : ''}
+              </span>
+            </p>
+            {submitError ? (
+              <p role="alert" className="text-xs font-semibold text-[var(--destructive)]">
+                {submitError}{errorCount > 0 && ' Les champs concernés sont entourés.'}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {isMobile
+                  ? 'Touchez une ligne pour la modifier.'
+                  : blankCount > 0
+                  ? `${blankCount} ligne${blankCount > 1 ? 's' : ''} vide${blankCount > 1 ? 's' : ''}, ignorée${blankCount > 1 ? 's' : ''} à l’enregistrement.`
+                  : 'Ctrl + Entrée pour enregistrer.'}
+              </p>
+            )}
+          </div>
+
+          <dl className="flex flex-wrap gap-x-6 gap-y-1">
+            {totals.byCurrency.length === 0 && <div className="text-sm text-muted-foreground">Aucun montant saisi</div>}
+            {totals.byCurrency.map(([cur, t]) => (
+              <div key={cur} className="flex items-baseline gap-4">
+                <div>
+                  <dt className="text-xs font-semibold text-muted-foreground">Dépenses</dt>
+                  <dd className="text-[15px]"><Amount value={-t.expenses} currency={cur} kind="expense" /></dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold text-muted-foreground">Revenus</dt>
+                  <dd className="text-[15px]"><Amount value={t.incomes} currency={cur} kind="income" /></dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold text-muted-foreground">Solde</dt>
+                  <dd className="text-[15px]"><Amount value={t.incomes - t.expenses} currency={cur} /></dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={clearAll}
+              disabled={rows.length === 0 || isSubmitting}
+              className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Tout effacer
+            </button>
+            <button
+              type="button"
+              onClick={() => void onSubmit()}
+              disabled={isSubmitting || filledRows.length === 0}
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2"
+            >
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+              {isSubmitting ? 'Enregistrement…' : `Enregistrer ${filledRows.length > 0 ? filledRows.length : ''}`.trim()}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        Une nouvelle ligne reprend la catégorie, le compte et la date de la précédente. Maximum {MAX_ROWS} lignes par envoi.{' '}
+        <Link to="/depenses" className="font-semibold text-primary underline-offset-2 hover:underline">Voir les dépenses</Link>
         {' · '}
-        <Link to="/revenus" className="underline underline-offset-2">Voir les revenus</Link>
+        <Link to="/revenus" className="font-semibold text-primary underline-offset-2 hover:underline">Voir les revenus</Link>
       </p>
+
+      {editor && (
+        <QuickEntryEditor
+          key={editor.key}
+          mode={editor.mode}
+          initial={editor.row}
+          position={editor.index !== undefined ? rows.slice(0, editor.index + 1).filter((r) => !isBlankRow(r)).length : undefined}
+          initialErrors={editor.index !== undefined ? rowErrors[editor.index] : undefined}
+          accounts={accounts}
+          caisses={caisses}
+          expenseCategories={expenseCategories}
+          incomeCategories={incomeCategories}
+          currency={currency}
+          onSave={saveFromEditor}
+          onDelete={editor.index !== undefined ? () => { removeRow(editor.index as number); setEditor(null) } : undefined}
+          onClose={() => setEditor(null)}
+        />
+      )}
     </div>
   )
 }

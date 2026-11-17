@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   LayoutDashboard, ArrowDownCircle, ArrowUpCircle, Calculator, Plus, X,
   Wallet, FolderOpen, History, ArrowRightLeft, FileSpreadsheet, PiggyBank,
@@ -11,7 +11,7 @@ import { authService } from '@/services/auth'
 import { lockSession } from '@/lib/lockSession'
 
 const primaryItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { path: '/', label: 'Accueil', icon: LayoutDashboard },
   { path: '/depenses', label: 'Dépenses', icon: ArrowDownCircle },
   { path: '/revenus', label: 'Revenus', icon: ArrowUpCircle },
   { path: '/budgets', label: 'Budgets', icon: Calculator },
@@ -39,6 +39,13 @@ export function MobileNav() {
   const { logout } = useAuthStore()
   const [plusOpen, setPlusOpen] = useState(false)
 
+  useEffect(() => {
+    if (!plusOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPlusOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [plusOpen])
+
   const handleLogout = () => {
     setPlusOpen(false)
     // Révoquer le jeton côté serveur : sans cet appel, effacer le localStorage
@@ -56,15 +63,15 @@ export function MobileNav() {
       {plusOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-[rgb(30_42_43/0.4)] backdrop-blur-[2px]"
             onClick={() => setPlusOpen(false)}
           />
-          <div className="absolute inset-x-0 bottom-0 bg-[var(--card)] rounded-t-2xl border-t border-[var(--border)] shadow-2xl max-h-[80vh] overflow-y-auto">
-            <div className="flex items-center justify-between px-4 pt-4 pb-2">
-              <p className="text-sm font-bold text-[var(--foreground)]">Plus</p>
+          <div role="dialog" aria-modal="true" aria-label="Plus de pages" className="absolute inset-x-0 bottom-0 bg-card rounded-t-[28px] max-h-[85vh] overflow-y-auto pb-[calc(6rem+env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between px-5 pt-4 pb-2">
+              <p className="text-base font-extrabold text-foreground">Plus</p>
               <button
                 onClick={() => setPlusOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--secondary)]"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
                 aria-label="Fermer"
               >
                 <X className="w-4 h-4" />
@@ -79,32 +86,32 @@ export function MobileNav() {
                     key={item.path}
                     onClick={() => { setPlusOpen(false); navigate(item.path) }}
                     className={cn(
-                      'flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl transition-colors text-center',
+                      'flex flex-col items-center justify-center gap-1.5 px-2 min-h-[72px] rounded-2xl transition-colors text-center',
                       active
-                        ? 'bg-[var(--primary)]/10 text-[var(--primary)]'
-                        : 'text-[var(--muted-foreground)] hover:bg-[var(--secondary)]',
+                        ? 'bg-primary-soft text-primary-hover font-bold'
+                        : 'bg-surface-subtle text-muted-foreground font-semibold hover:bg-muted',
                     )}
                   >
                     <item.icon className="w-5 h-5" />
-                    <span className="text-[10px] font-medium leading-tight">{item.label}</span>
+                    <span className="text-xs leading-tight">{item.label}</span>
                   </button>
                 )
               })}
             </div>
 
-            <div className="mx-3 my-2 h-px bg-[var(--border)]" />
+            <div className="mx-3 my-2 h-px bg-border" />
 
             <div className="px-3 pb-5 space-y-1">
               <button
                 onClick={() => { setPlusOpen(false); lockSession() }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--foreground)] hover:bg-[var(--secondary)]"
+                className="w-full flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-semibold text-foreground hover:bg-muted"
               >
                 <Lock className="w-4 h-4" />
                 Verrouiller la session
               </button>
               <button
                 onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--destructive)] hover:bg-[var(--destructive)]/10"
+                className="w-full flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-semibold text-expense hover:bg-expense-soft"
               >
                 <LogOut className="w-4 h-4" />
                 Se déconnecter
@@ -114,39 +121,46 @@ export function MobileNav() {
         </div>
       )}
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden border-t border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-xl">
-        <div className="flex items-center justify-around h-16 px-2">
+      {/* Barre flottante « encre » (docs/DESIGN.md § 7.2) : l'entrée active est une pastille sauge. */}
+      <nav
+        aria-label="Navigation principale"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 lg:hidden rounded-[26px] bg-nav-bar shadow-[0_12px_32px_rgb(30_42_43/0.25)] dark:border dark:border-border"
+      >
+        <div className="flex items-center justify-between h-16 px-2">
           {primaryItems.map((item) => {
             const active = isActive(item.path)
             return (
               <NavLink
                 key={item.path}
                 to={item.path}
+                aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all duration-200 min-w-[60px]',
+                  'flex flex-1 flex-col items-center justify-center gap-0.5 h-12 rounded-[18px] transition-colors duration-150',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
                   active
-                    ? 'text-[var(--primary)]'
-                    : 'text-[var(--muted-foreground)]',
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-nav-bar-foreground hover:text-nav-bar-hover',
                 )}
               >
-                <item.icon className={cn('w-5 h-5', active && 'scale-110')} />
-                <span className="text-[10px] font-medium">{item.label}</span>
-                {active && (
-                  <div className="absolute bottom-1.5 w-1 h-1 rounded-full bg-[var(--primary)]" />
-                )}
+                <item.icon className="w-5 h-5" aria-hidden="true" />
+                <span className="text-[11px] font-bold leading-none">{item.label}</span>
               </NavLink>
             )
           })}
 
           <button
+            type="button"
             onClick={() => setPlusOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={plusOpen}
             className={cn(
-              'flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl transition-all duration-200 min-w-[60px]',
-              'text-[var(--muted-foreground)]',
+              'flex flex-1 flex-col items-center justify-center gap-0.5 h-12 rounded-[18px] transition-colors duration-150',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+              plusOpen ? 'bg-primary text-primary-foreground' : 'text-nav-bar-foreground hover:text-nav-bar-hover',
             )}
           >
-            <Plus className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Plus</span>
+            <Plus className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] font-bold leading-none">Plus</span>
           </button>
         </div>
       </nav>

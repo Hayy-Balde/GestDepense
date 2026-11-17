@@ -43,7 +43,7 @@ const DEFAULT_VALUES: Record<string, string | number | boolean> = {
   value: '',
   label: '',
   icon: '',
-  color: '#6366F1',
+  color: '#2F6F5E',
   sort_order: 0,
   is_active: true,
   code: '',
@@ -159,7 +159,7 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-500">
+            <div className="p-1.5 rounded-lg bg-primary-soft text-primary">
               {createElement(resolveIcon(icon), { className: 'w-5 h-5' })}
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">{title}</h1>
@@ -173,7 +173,7 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
       </div>
 
       {error && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-400 flex items-center gap-2">
+        <div className="rounded-xl border border-saving/40 bg-saving-soft px-4 py-3 text-sm text-saving-strong flex items-center gap-2">
           <AlertTriangle className="w-4 h-4" />
           {error}
         </div>
@@ -232,7 +232,7 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
                         <button
                           onClick={() => setConfirmDeleteId(id)}
                           disabled={deleteKey === id}
-                          className="p-1.5 rounded-md hover:bg-red-500/10 text-[var(--muted-foreground)] hover:text-red-500 transition-colors cursor-pointer disabled:opacity-50"
+                          className="p-1.5 rounded-md hover:bg-expense-soft text-[var(--muted-foreground)] hover:text-expense transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {deleteKey === id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                         </button>
@@ -250,7 +250,7 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold flex items-center space-x-2">
-              <Settings2 className="w-5 h-5 text-indigo-500" />
+              <Settings2 className="w-5 h-5 text-primary" />
               <span>{editing ? `Modifier ${title}` : `Ajouter ${title}`}</span>
             </DialogTitle>
             <DialogDescription>
@@ -269,7 +269,7 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
                       id={`field-${field.key}`}
                       checked={Boolean(form[field.key])}
                       onChange={(e) => setField(field.key, e.target.checked)}
-                      className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                      className="h-4 w-4 rounded border-border text-primary focus:ring-[var(--ring)]"
                     />
                     <span className="text-sm text-[var(--muted-foreground)]">Actif</span>
                   </label>
@@ -277,7 +277,7 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
                   <Input
                     id={`field-${field.key}`}
                     type="color"
-                    value={String(form[field.key] ?? '#6366F1')}
+                    value={String(form[field.key] ?? '#2F6F5E')}
                     onChange={(e) => setField(field.key, e.target.value)}
                     className="h-10 p-1 cursor-pointer"
                   />
@@ -286,7 +286,7 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
                     id={`field-${field.key}`}
                     value={String(form[field.key] ?? '')}
                     onChange={(e) => setField(field.key, e.target.value)}
-                    className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   >
                     {field.options?.map((opt) => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>

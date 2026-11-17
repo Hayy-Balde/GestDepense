@@ -37,7 +37,8 @@ import { useToastStore, getApiErrorMessage } from '../stores/toastStore'
 import { useTargets, toTargets } from '../hooks/useTargets'
 import TargetSelect from '../components/money/TargetSelect'
 import { cn } from '../lib/utils'
-import { useAuthStore } from '../stores/authStore'
+import { useProfileCurrency } from '../hooks/useProfileCurrency'
+import { UnconvertedNote } from '../components/ui/unconverted-note'
 import { useConfig } from '../hooks/useConfig'
 
 type TabType = 'issued' | 'received'
@@ -93,9 +94,8 @@ function getDaysUntilDue(dateStr: string): number {
 }
 
 export default function InvoicesPage() {
-  const { user } = useAuthStore()
   const { currencies } = useConfig()
-  const currency = user?.currency_code || 'GNF'
+  const { currency, sumInProfile } = useProfileCurrency()
 
   const [activeTab, setActiveTab] = useState<TabType>('issued')
   const [invoices, setInvoices] = useState<Invoice[]>([])
@@ -324,11 +324,16 @@ export default function InvoicesPage() {
     })
   }
 
+  // Totaux dans la devise du profil : chaque facture est convertie depuis sa devise.
+  const invoiceCurrency = (d: { currency_code?: string | null }) => d.currency_code || currency
+  const totalSum = sumInProfile(filteredInvoices, (d) => Number(d.amount), invoiceCurrency)
+  const remainingSum = sumInProfile(filteredInvoices, (d) => Number(d.remaining_amount), invoiceCurrency)
   const summary = {
-    total: filteredInvoices.reduce((s, d) => s + Number(d.amount), 0),
-    remaining: filteredInvoices.reduce((s, d) => s + Number(d.remaining_amount), 0),
-    paid: filteredInvoices.reduce((s, d) => s + (Number(d.amount) - Number(d.remaining_amount)), 0),
+    total: totalSum.total,
+    remaining: remainingSum.total,
+    paid: totalSum.total - remainingSum.total,
     active: filteredInvoices.filter((d) => d.status !== 'paid').length,
+    unconverted: Array.from(new Set([...totalSum.unconverted, ...remainingSum.unconverted])),
   }
 
   return (
@@ -336,7 +341,7 @@ export default function InvoicesPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-violet-500/10 text-violet-500">
+            <div className="p-1.5 rounded-lg bg-primary-soft text-primary">
               <Receipt className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">Factures</h1>
@@ -345,14 +350,14 @@ export default function InvoicesPage() {
             Gérez vos factures émises aux clients et reçues des fournisseurs.
           </p>
         </div>
-        <Button onClick={() => setShowCreateDialog(true)} className="bg-violet-600 text-white hover:bg-violet-700">
+        <Button onClick={() => setShowCreateDialog(true)} className="bg-primary text-primary-foreground hover:bg-primary-hover">
           <Plus className="w-4 h-4 mr-1.5" />
           Nouvelle Facture
         </Button>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+        <div className="rounded-xl border border-saving/40 bg-saving-soft px-4 py-3 text-sm text-saving-strong">
           <AlertTriangle className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />
           {error}
         </div>
@@ -379,6 +384,7 @@ export default function InvoicesPage() {
         ))}
       </div>
 
+      <UnconvertedNote codes={summary.unconverted} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4">
@@ -391,7 +397,7 @@ export default function InvoicesPage() {
             <p className="text-xs font-medium text-[var(--muted-foreground)]">
               {activeTab === 'issued' ? 'Reste à encaisser' : 'Reste à payer'}
             </p>
-            <p className="text-lg font-bold text-violet-600 mt-1">{formatCurrency(summary.remaining, currency)}</p>
+            <p className="text-lg font-bold text-primary mt-1">{formatCurrency(summary.remaining, currency)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -399,7 +405,7 @@ export default function InvoicesPage() {
             <p className="text-xs font-medium text-[var(--muted-foreground)]">
               {activeTab === 'issued' ? 'Encaissé' : 'Payé'}
             </p>
-            <p className="text-lg font-bold text-green-600 mt-1">{formatCurrency(summary.paid, currency)}</p>
+            <p className="text-lg font-bold text-income mt-1">{formatCurrency(summary.paid, currency)}</p>
           </CardContent>
         </Card>
         <Card>
@@ -412,7 +418,7 @@ export default function InvoicesPage() {
 
       {loading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
       ) : filteredInvoices.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-48 text-[var(--muted-foreground)] gap-2">
@@ -424,7 +430,7 @@ export default function InvoicesPage() {
             variant="primary"
             size="sm"
             onClick={() => setShowCreateDialog(true)}
-            className="bg-violet-600 text-white hover:bg-violet-700"
+            className="bg-primary text-primary-foreground hover:bg-primary-hover"
           >
             <Plus className="w-4 h-4 mr-1" />
             Créer une facture
@@ -449,7 +455,7 @@ export default function InvoicesPage() {
                         <div
                           className={cn(
                             'p-2 rounded-lg mt-0.5',
-                            invoice.direction === 'issued' ? 'bg-violet-500/10 text-violet-500' : 'bg-blue-500/10 text-blue-500'
+                            invoice.direction === 'issued' ? 'bg-primary-soft text-primary' : 'bg-primary-soft text-primary'
                           )}
                         >
                           {invoice.direction === 'issued' ? (
@@ -486,7 +492,7 @@ export default function InvoicesPage() {
                       <span className="text-sm text-[var(--muted-foreground)]">
                         {invoice.direction === 'issued' ? 'Reste à encaisser' : 'Reste à payer'}
                       </span>
-                      <span className="text-sm font-bold text-violet-600">
+                      <span className="text-sm font-bold text-primary">
                         {formatCurrency(invoice.remaining_amount, invoice.currency_code || currency)}
                       </span>
                     </div>
@@ -499,10 +505,10 @@ export default function InvoicesPage() {
                         value={invoice.progress}
                         indicatorClassName={cn(
                           invoice.progress >= 100
-                            ? 'bg-green-500'
+                            ? 'bg-primary'
                             : invoice.progress > 0
-                              ? 'bg-violet-500'
-                              : 'bg-gray-300'
+                              ? 'bg-primary'
+                              : 'bg-muted'
                         )}
                       />
                     </div>
@@ -515,7 +521,7 @@ export default function InvoicesPage() {
                         <span
                           className={cn(
                             'flex items-center gap-1',
-                            isOverdue(invoice) ? 'text-red-500 font-semibold' : ''
+                            isOverdue(invoice) ? 'text-expense font-semibold' : ''
                           )}
                         >
                           <Calendar className="w-3.5 h-3.5" />
@@ -535,7 +541,7 @@ export default function InvoicesPage() {
                       <div>
                         <button
                           onClick={() => togglePayments(invoice.id)}
-                          className="text-xs font-medium text-violet-500 hover:text-violet-600 transition-colors"
+                          className="text-xs font-medium text-primary hover:text-primary transition-colors"
                         >
                           {showPayments.has(invoice.id) ? 'Masquer' : 'Voir'} les paiements ({invoice.payments.length})
                         </button>
@@ -555,7 +561,7 @@ export default function InvoicesPage() {
                                     className="flex items-center justify-between text-xs px-2 py-1.5 rounded-md bg-[var(--muted)]/20"
                                   >
                                     <div className="flex items-center space-x-2">
-                                      <CheckCircle className="w-3 h-3 text-green-500" />
+                                      <CheckCircle className="w-3 h-3 text-income" />
                                       <span className="text-[var(--foreground)]">
                                         {formatCurrency(payment.amount, invoice.currency_code || currency)}
                                       </span>
@@ -584,7 +590,7 @@ export default function InvoicesPage() {
                         variant="primary"
                         size="sm"
                         onClick={() => openPaymentDialog(invoice)}
-                        className="bg-violet-600 text-white hover:bg-violet-700"
+                        className="bg-primary text-primary-foreground hover:bg-primary-hover"
                         disabled={invoice.status === 'paid'}
                       >
                         <Plus className="w-3.5 h-3.5 mr-1" />
@@ -602,7 +608,7 @@ export default function InvoicesPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          className="text-red-400 hover:text-red-600"
+                          className="text-expense hover:text-expense"
                           onClick={() => setConfirmDeleteId(invoice.id)}
                           disabled={deletingId === invoice.id}
                         >
@@ -649,7 +655,7 @@ export default function InvoicesPage() {
                     className={cn(
                       'flex-1 px-3 py-2 text-sm font-medium rounded-lg border transition-all',
                       createDirection === t.value
-                        ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/30 text-violet-600'
+                        ? 'border-primary bg-primary-soft text-primary'
                         : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--foreground)]'
                     )}
                   >
@@ -695,7 +701,7 @@ export default function InvoicesPage() {
                 <select
                   id="invoice-currency"
                   {...createForm.register('currency_code')}
-                  className="flex h-10 w-full rounded-md border border-[var(--border)] bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="flex h-10 w-full rounded-md border border-[var(--border)] bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 >
                   {currencies.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -762,7 +768,7 @@ export default function InvoicesPage() {
               <Button type="button" variant="secondary" onClick={closeDialog}>
                 Annuler
               </Button>
-              <Button type="submit" variant="primary" className="bg-violet-600 text-white hover:bg-violet-700">
+              <Button type="submit" variant="primary" className="bg-primary text-primary-foreground hover:bg-primary-hover">
                 {editingInvoice ? 'Enregistrer' : 'Créer'}
               </Button>
             </div>
@@ -784,7 +790,7 @@ export default function InvoicesPage() {
           </DialogHeader>
           <form onSubmit={paymentForm.handleSubmit(handleAddPayment)} className="space-y-4 mt-2">
             {paymentError && (
-              <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 flex items-start space-x-2 text-red-600 dark:text-red-400">
+              <div className="p-3 rounded-lg bg-expense-soft border border-[var(--destructive-border)] flex items-start space-x-2 text-expense">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <p className="text-sm">{paymentError}</p>
               </div>
@@ -852,7 +858,7 @@ export default function InvoicesPage() {
               <Button type="button" variant="secondary" onClick={() => setShowPaymentDialog(false)}>
                 Annuler
               </Button>
-              <Button type="submit" variant="primary" className="bg-violet-600 text-white hover:bg-violet-700">
+              <Button type="submit" variant="primary" className="bg-primary text-primary-foreground hover:bg-primary-hover">
                 Enregistrer
               </Button>
             </div>

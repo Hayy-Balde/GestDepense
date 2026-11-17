@@ -29,10 +29,8 @@ export function ErrorFallback({ statusCode, title, message, errorStack, onReload
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--background)] relative overflow-hidden">
-      <div className="gradient-mesh absolute inset-0 pointer-events-none" />
-
       <div className="relative w-full max-w-lg animate-fade-in">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-card p-8">
+        <div className="rounded-[28px] bg-card p-8 shadow-[var(--shadow-soft)]">
           <div className="flex flex-col items-center text-center">
             <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-[var(--destructive-bg)] border border-[var(--destructive-border)] mb-5">
               <AlertTriangle className="w-7 h-7 text-[var(--destructive)]" />
@@ -85,7 +83,7 @@ export function ErrorFallback({ statusCode, title, message, errorStack, onReload
             <button
               type="button"
               onClick={onReload}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[var(--primary)] hover:bg-primary-700 rounded-lg shadow-sm transition-all duration-200 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-5 min-h-11 py-2 text-sm font-semibold text-primary-foreground bg-[var(--primary)] hover:bg-primary-hover rounded-full transition-all duration-200 cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               Recharger la page

@@ -4,6 +4,8 @@ Fin-Track est une application web fullstack de gestion financière personnelle, 
 
 ---
 
+> 🎨 Direction visuelle « Sauge & Or » et guide d'implémentation : [`docs/DESIGN.md`](docs/DESIGN.md).
+
 ## 🏗 Architecture du Projet
 
 Le projet est divisé en deux dossiers principaux :

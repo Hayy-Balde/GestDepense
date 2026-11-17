@@ -151,7 +151,7 @@ export default function CategoriesPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-500">
+            <div className="p-1.5 rounded-lg bg-primary-soft text-primary">
               <Tags className="w-5 h-5" aria-hidden="true" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">Catégories</h1>
@@ -209,7 +209,7 @@ export default function CategoriesPage() {
                         <Button variant="ghost" size="icon" onClick={() => openEdit(c)} aria-label={`Modifier ${c.name}`} className="cursor-pointer h-10 w-10">
                           <Pencil className="w-4 h-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => askDelete(c)} aria-label={`Supprimer ${c.name}`} className="cursor-pointer h-10 w-10 text-red-500 hover:text-red-600">
+                        <Button variant="ghost" size="icon" onClick={() => askDelete(c)} aria-label={`Supprimer ${c.name}`} className="cursor-pointer h-10 w-10 text-expense hover:text-expense">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </li>
@@ -242,7 +242,7 @@ export default function CategoriesPage() {
                   aria-invalid={!!formError}
                   aria-describedby={formError ? 'category-error' : undefined}
                 />
-                {formError && <p id="category-error" role="alert" className="text-sm text-red-500">{formError}</p>}
+                {formError && <p id="category-error" role="alert" className="text-sm text-expense">{formError}</p>}
               </div>
               <fieldset className="space-y-1.5">
                 <legend className="text-sm font-medium">Icône</legend>
@@ -254,7 +254,7 @@ export default function CategoriesPage() {
                       onClick={() => setForm({ ...form, icon: key })}
                       aria-label={key}
                       aria-pressed={form.icon === key}
-                      className={`flex h-10 w-full items-center justify-center rounded-lg border transition-colors cursor-pointer ${form.icon === key ? 'border-indigo-500 bg-indigo-500/10 text-indigo-500' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--accent)]'}`}
+                      className={`flex h-10 w-full items-center justify-center rounded-lg border transition-colors cursor-pointer ${form.icon === key ? 'border-primary bg-primary-soft text-primary' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--accent)]'}`}
                     >
                       {createElement(resolveIcon(key), { className: 'w-4 h-4', 'aria-hidden': true })}
                     </button>
@@ -313,7 +313,7 @@ export default function CategoriesPage() {
                 {reassignOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               {reassignOptions.length === 0 && (
-                <p className="text-sm text-amber-600">Créez d’abord une autre catégorie de ce type.</p>
+                <p className="text-sm text-saving-strong">Créez d’abord une autre catégorie de ce type.</p>
               )}
             </div>
           )}

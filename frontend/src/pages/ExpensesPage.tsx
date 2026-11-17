@@ -1,32 +1,20 @@
-import { useState } from 'react'
 import ExpenseList from '../components/expenses/ExpenseList'
-import ExpenseForm from '../components/expenses/ExpenseForm'
 import ExpenseBilan from '../components/expenses/ExpenseBilan'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '../components/ui/dialog'
+import { useQuickAddStore } from '../stores/quickAddStore'
 import { Plus, TrendingDown } from 'lucide-react'
 
 export default function ExpensesPage() {
-  const [showForm, setShowForm] = useState(false)
-  const [refreshKey, setRefreshKey] = useState(0)
-
-  const handleSuccess = () => {
-    setShowForm(false)
-    setRefreshKey(prev => prev + 1)
-  }
-
+  // Un seul formulaire d'ajout : la fenêtre globale. La liste et le bilan se
+  // rechargent quand une dépense y est enregistrée (`expenseVersion`).
+  const openExpense = useQuickAddStore((s) => s.openExpense)
+  const refreshKey = useQuickAddStore((s) => s.expenseVersion)
   return (
     <div className="p-6 space-y-6 animate-in fade-in duration-300">
       {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-red-500/10 text-red-500">
+            <div className="p-1.5 rounded-lg bg-expense-soft text-expense">
               <TrendingDown className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">Dépenses</h1>
@@ -37,35 +25,14 @@ export default function ExpensesPage() {
         </div>
         
         {/* Create Button */}
-        <button 
-          onClick={() => setShowForm(true)}
-          className="inline-flex items-center justify-center rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none px-4 py-2 text-sm bg-red-600 text-white hover:bg-red-700 shrink-0"
+        <button
+          onClick={openExpense}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap bg-primary text-primary-foreground hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Nouvelle Dépense</span>
         </button>
       </div>
-
-      {/* Creation Overlay Modal */}
-      <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center space-x-2">
-              <span>💸 Ajouter une nouvelle dépense</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Remplissez les détails ci-dessous pour enregistrer la transaction. Votre solde sera actualisé automatiquement.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="mt-2">
-            <ExpenseForm 
-              onSuccess={handleSuccess} 
-              onCancel={() => setShowForm(false)} 
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Bilan mensuel */}
       <ExpenseBilan key={`bilan-${refreshKey}`} />

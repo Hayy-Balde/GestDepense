@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
 import { motion } from 'framer-motion'
 import { FileDown, FileSpreadsheet, Loader2, Wallet, FolderOpen, ArrowUpCircle, ArrowDownCircle } from 'lucide-react'
 import { reportService } from '@/services/api'
@@ -74,7 +75,7 @@ function buildRows(report: ReportSummary): TransactionRow[] {
 
 export default function ReportsPage() {
   const { user } = useAuthStore()
-  const currency = user?.currency_code ?? 'GNF'
+  const { currency } = useProfileCurrency()
   const { success, error: toastError } = useToastStore()
   const loc = (amount: number) =>
     new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: 0 }).format(amount ?? 0)
@@ -133,8 +134,8 @@ export default function ReportsPage() {
       className="p-6 space-y-6"
     >
       <div className="flex items-center gap-3">
-        <div className="p-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/30">
-          <FileSpreadsheet className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+        <div className="p-2.5 rounded-xl bg-income-soft">
+          <FileSpreadsheet className="w-6 h-6 text-income" />
         </div>
         <div>
           <h1 className="text-2xl font-bold text-[var(--foreground)]">Rapports</h1>
@@ -191,7 +192,7 @@ export default function ReportsPage() {
           </div>
 
           {error && (
-            <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 text-red-600 dark:text-red-400 text-sm">
+            <div className="p-3.5 rounded-xl bg-expense-soft border border-[var(--destructive-border)] text-expense text-sm">
               {error}
             </div>
           )}
@@ -213,15 +214,15 @@ export default function ReportsPage() {
         <div className="space-y-6">
           {/* Section 1 : en-tête */}
           <Card className="overflow-hidden">
-            <div className="bg-emerald-600 dark:bg-emerald-700 px-6 py-5 text-white">
+            <div className="bg-primary px-6 py-5 text-primary-foreground">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-bold">Fin-Track · Rapport financier</h2>
-                  <p className="text-sm text-emerald-50/90">Période couverte : {report.interval.start} → {report.interval.end}</p>
+                  <p className="text-sm text-income">Période couverte : {report.interval.start} → {report.interval.end}</p>
                 </div>
                 <div className="text-left sm:text-right">
                   <p className="text-xl font-extrabold">{report.interval.label}</p>
-                  <p className="text-xs text-emerald-50/90">Généré le {new Date().toLocaleDateString('fr-FR')}</p>
+                  <p className="text-xs text-income">Généré le {new Date().toLocaleDateString('fr-FR')}</p>
                 </div>
               </div>
             </div>
@@ -276,8 +277,8 @@ export default function ReportsPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <ArrowUpCircle className="w-4 h-4 text-emerald-500" />
-                <ArrowDownCircle className="w-4 h-4 text-red-500" />
+                <ArrowUpCircle className="w-4 h-4 text-income" />
+                <ArrowDownCircle className="w-4 h-4 text-expense" />
                 Détail des opérations · {report.incomes.length} revenus, {report.expenses.length} dépenses
                 {report.cash_events?.length ? `, ${report.cash_events.length} dettes/factures/abonnements` : ''}
               </CardTitle>
@@ -309,10 +310,10 @@ export default function ReportsPage() {
                             <span className="ml-1 text-[var(--muted-foreground)]">({r.source})</span>
                           )}
                         </td>
-                        <td className="py-2 pr-3 text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                        <td className="py-2 pr-3 text-right font-semibold text-income">
                           {r.kind === 'revenu' ? `+${loc(r.amount)}` : ''}
                         </td>
-                        <td className="py-2 text-right font-semibold text-red-600 dark:text-red-400">
+                        <td className="py-2 text-right font-semibold text-expense">
                           {r.kind === 'depense' ? `-${loc(r.amount)}` : ''}
                         </td>
                       </tr>
@@ -323,14 +324,14 @@ export default function ReportsPage() {
                       <tr className="border-t-2 border-[var(--border)] bg-[var(--muted)]/30">
                         <td className="py-2.5 pr-3" />
                         <td className="py-2.5 pr-3 font-bold">TOTAL REVENUS</td>
-                        <td className="py-2.5 pr-3 text-right font-bold text-emerald-600 dark:text-emerald-400">+{loc(report.totals.incomes)}</td>
+                        <td className="py-2.5 pr-3 text-right font-bold text-income">+{loc(report.totals.incomes)}</td>
                         <td className="py-2.5 text-right" />
                       </tr>
                       <tr className="border-t border-[var(--border)] bg-[var(--muted)]/30">
                         <td className="py-2.5 pr-3" />
                         <td className="py-2.5 pr-3 font-bold">TOTAL DÉPENSES</td>
                         <td className="py-2.5 pr-3 text-right" />
-                        <td className="py-2.5 text-right font-bold text-red-600 dark:text-red-400">-{loc(report.totals.expenses)}</td>
+                        <td className="py-2.5 text-right font-bold text-expense">-{loc(report.totals.expenses)}</td>
                       </tr>
                       <tr className="border-t border-[var(--border)] bg-[var(--muted)]/30">
                         <td className="py-2.5 pr-3" />

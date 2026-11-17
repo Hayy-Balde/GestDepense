@@ -1,337 +1,351 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
+import { AlertCircle, Check, ChevronDown, Loader2 } from 'lucide-react'
 import { expenseService, accountService, categoryService, api } from '../../services/api'
-import { useAuthStore } from '../../stores/authStore'
-import { Account } from '../../types/account'
-import { Category } from '../../types/index'
-import type { Caisse } from '../../types'
-import { PAYMENT_METHODS, PAYMENT_METHOD_ICONS, PAYMENT_METHODS_BY_ACCOUNT_TYPE, DEFAULT_PAYMENT_METHODS } from '../../lib/constants'
-import { iconEmoji } from '../../lib/iconMap'
-import { AlertCircle, Check, Loader2 } from 'lucide-react'
 import { useToastStore } from '../../stores/toastStore'
+import type { Account } from '../../types/account'
+import type { Category, Caisse } from '../../types'
+import type { PaymentMethod } from '../../types/expense'
+import { PAYMENT_METHODS } from '../../lib/constants'
+import { cn } from '../../lib/utils'
+import {
+  allowedPaymentMethods, decodeSource, preferredAccount, encodeSource, localISODate, parseAmount, sourceCurrency,
+} from '../../lib/entryForm'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import { Label } from '../ui/label'
+import { Textarea } from '../ui/textarea'
 
-// Zod Validation Schema
-const expenseSchema = z.object({
-  title: z.string().min(1, 'Le titre est requis').max(255, 'Titre trop long'),
-  amount: z.coerce.number().min(0.01, 'Le montant doit être supérieur à 0'),
-  date: z.string().min(1, 'La date est requise'),
-  account_id: z.string().uuid('Veuillez sélectionner un compte valide'),
-  category_id: z.string().uuid('Veuillez sélectionner une catégorie valide'),
-  currency_code: z.string().min(3).max(3).toUpperCase(),
-  payment_method: z.enum(['cash', 'bank_transfer', 'mobile_money', 'credit_card', 'debit_card', 'check', 'other']),
-  status: z.enum(['completed', 'pending', 'cancelled']),
-  description: z.string().optional(),
-  caisse_id: z.union([z.string().uuid('Caisse invalide'), z.literal('')]).optional().nullable(),
+/*
+ * Formulaire de dépense simplifié : l'essentiel d'abord (montant, libellé,
+ * catégorie, d'où part l'argent, date), le reste replié dans « Plus d'options ».
+ */
+const schema = z.object({
+  amount: z.string().refine((v) => {
+    const n = parseAmount(v)
+    return Number.isFinite(n) && n > 0
+  }, 'Indiquez un montant supérieur à 0.'),
+  title: z.string().trim().min(1, 'Donnez un libellé à la dépense.').max(255, 'Libellé trop long.'),
+  category_id: z.string().min(1, 'Choisissez une catégorie.'),
+  source: z.string().min(1, 'Choisissez le compte ou la caisse qui paie.'),
+  date: z.string().min(1, 'La date est requise.'),
+  payment_method: z.string().optional(),
+  status: z.enum(['completed', 'pending']),
+  description: z.string().max(1000, 'Note trop longue.').optional(),
 })
 
-type ExpenseFormInput = z.input<typeof expenseSchema>
-type ExpenseFormValues = z.output<typeof expenseSchema>
+type FormValues = z.infer<typeof schema>
 
-const PAYMENT_METHOD_OPTIONS = PAYMENT_METHODS.map((m) => ({
-  value: m.value,
-  label: m.label,
-  icon: PAYMENT_METHOD_ICONS[m.value] ?? '❓',
-}))
+const STATUS_OPTIONS = [
+  { value: 'completed', label: 'Payée' },
+  { value: 'pending', label: 'À payer' },
+] as const
 
 interface ExpenseFormProps {
   onSuccess: () => void
   onCancel?: () => void
 }
 
+const fieldError = (message?: string) =>
+  message ? <p role="alert" className="text-xs font-semibold text-[var(--destructive)]">{message}</p> : null
+
 export default function ExpenseForm({ onSuccess, onCancel }: ExpenseFormProps) {
-  const { user } = useAuthStore()
+  const { currency: fallbackCurrency } = useProfileCurrency()
+  const { success: toastSuccess, error: toastError } = useToastStore()
+
   const [accounts, setAccounts] = useState<Account[]>([])
   const [caisses, setCaisses] = useState<Caisse[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [loadingOptions, setLoadingOptions] = useState(true)
   const [errorOptions, setErrorOptions] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const { success: toastSuccess, error: toastError } = useToastStore()
+  const [showMore, setShowMore] = useState(false)
 
   const {
-    register,
-    handleSubmit,
-    setValue,
-    control,
-    formState: { errors }
-  } = useForm<ExpenseFormInput, undefined, ExpenseFormValues>({
-    resolver: zodResolver(expenseSchema),
+    register, handleSubmit, setValue, control,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
     defaultValues: {
-      title: '',
-      amount: undefined,
-      date: new Date().toISOString().split('T')[0],
-      account_id: '',
-      category_id: '',
-      currency_code: user?.currency_code || 'GNF',
-      payment_method: 'credit_card',
-      status: 'completed',
-      description: '',
-      caisse_id: null,
-    }
+      amount: '', title: '', category_id: '', source: '', date: localISODate(),
+      payment_method: '', status: 'completed', description: '',
+    },
   })
 
-  const accountId = useWatch({ control, name: 'account_id' })
-  const paymentMethod = useWatch({ control, name: 'payment_method' })
-  const selectedAccount = accounts.find((a) => a.id === accountId)
-  const accountType = selectedAccount?.type ?? 'bank'
-  const availablePaymentMethods = PAYMENT_METHOD_OPTIONS.filter((m) =>
-    (PAYMENT_METHODS_BY_ACCOUNT_TYPE[accountType] ?? DEFAULT_PAYMENT_METHODS).includes(m.value)
-  )
-  const firstAvailableMethod = availablePaymentMethods[0]
+  const [sourceValue, date, status] = useWatch({ control, name: ['source', 'date', 'status'] })
+  const source = decodeSource(sourceValue)
+  const currency = sourceCurrency(source, accounts, caisses, fallbackCurrency)
+  const methods = useMemo(() => allowedPaymentMethods(decodeSource(sourceValue), accounts), [sourceValue, accounts])
 
+  // Le moyen de paiement suit la source : on retombe sur le premier autorisé.
   useEffect(() => {
-    if (firstAvailableMethod && !availablePaymentMethods.some((m) => m.value === paymentMethod)) {
-      setValue('payment_method', firstAvailableMethod.value)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset payment method when account changes
-  }, [accountId])
+    setValue('payment_method', methods[0] ?? 'other')
+  }, [methods, setValue])
 
-  // Load Accounts, Caisses & Categories
   useEffect(() => {
     Promise.all([accountService.getAll(), api.get('/caisses'), categoryService.getAll()])
       .then(([accountsRes, caissesRes, categoriesRes]) => {
-        const accs = accountsRes.data.data ? accountsRes.data.data : accountsRes.data
-        const caissesList = caissesRes.data.data ? caissesRes.data.data : caissesRes.data
-        const cats = categoriesRes.data.data ? categoriesRes.data.data : categoriesRes.data
+        const unwrap = <T,>(payload: unknown): T[] =>
+          Array.isArray(payload) ? payload as T[] : ((payload as { data?: T[] })?.data ?? [])
+        const accs = unwrap<Account>(accountsRes.data).filter((a) => a.is_active !== false)
+        const cats = unwrap<Category>(categoriesRes.data).filter((c) => c.type === 'expense')
 
         setAccounts(accs)
-        setCaisses(Array.isArray(caissesList) ? caissesList.filter((c: Caisse) => c.status !== 'closed') : [])
-
-        // Filter only expense categories
-        const expenseCats = cats.filter((c: Category) => c.type === 'expense')
-        setCategories(expenseCats)
-
-        // Set default selects if available
-        if (accs.length > 0) setValue('account_id', accs[0].id)
-        if (expenseCats.length > 0) setValue('category_id', expenseCats[0].id)
-
-        setLoadingOptions(false)
+        setCaisses(unwrap<Caisse>(caissesRes.data).filter((c) => c.status !== 'closed'))
+        setCategories(cats)
+        const first = preferredAccount(accs, fallbackCurrency)
+        if (first) setValue('source', encodeSource({ account_id: first.id, caisse_id: '' }))
       })
-      .catch(() => {
-        setErrorOptions('Impossible de charger les comptes et catégories.')
-        setLoadingOptions(false)
-      })
-  }, [setValue])
+      .catch(() => setErrorOptions('Impossible de charger vos comptes et catégories.'))
+      .finally(() => setLoadingOptions(false))
+  }, [setValue, fallbackCurrency])
 
-  const onSubmit = async (data: ExpenseFormValues) => {
-    setIsSubmitting(true)
+  const onSubmit = async (data: FormValues) => {
     setSubmitError(null)
+    const src = decodeSource(data.source)
     try {
-      const res = await expenseService.create({ ...data, caisse_id: data.caisse_id || null })
-      toastSuccess((res.data as { message?: string })?.message || 'Dépense enregistrée avec succès.')
+      const res = await expenseService.create({
+        title: data.title.trim(),
+        amount: parseAmount(data.amount),
+        date: data.date,
+        category_id: data.category_id,
+        account_id: src.caisse_id ? null : src.account_id,
+        caisse_id: src.caisse_id || null,
+        currency_code: sourceCurrency(src, accounts, caisses, fallbackCurrency),
+        payment_method: (data.payment_method || 'other') as PaymentMethod,
+        status: data.status,
+        description: data.description?.trim() || undefined,
+      })
+      toastSuccess((res.data as { message?: string })?.message || 'Dépense enregistrée.')
       onSuccess()
     } catch (error: unknown) {
-      const err = error as { response?: { data?: { message?: string } } }
-      const msg = err.response?.data?.message || 'Erreur lors de la création de la dépense.'
+      const msg = (error as { response?: { data?: { message?: string } } }).response?.data?.message
+        || 'La dépense n’a pas pu être enregistrée.'
       setSubmitError(msg)
       toastError(msg)
-    } finally {
-      setIsSubmitting(false)
     }
   }
 
   if (loadingOptions) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 space-y-4">
-        <Loader2 className="w-8 h-8 text-primary animate-spin" />
-        <p className="text-sm text-[var(--muted-foreground)]">Chargement des options de paiement...</p>
+      <div className="flex flex-col items-center justify-center py-12 gap-3" aria-live="polite">
+        <Loader2 className="w-7 h-7 text-primary animate-spin" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">Chargement…</p>
       </div>
     )
   }
 
   if (errorOptions) {
     return (
-      <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 flex items-start space-x-3 text-red-600 dark:text-red-400">
-        <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-        <div>
-          <h4 className="font-semibold text-sm">Erreur d'initialisation</h4>
-          <p className="text-xs mt-1">{errorOptions}</p>
-        </div>
+      <div role="alert" className="p-4 rounded-xl bg-expense-soft text-expense flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+        <p className="text-sm font-semibold">{errorOptions}</p>
       </div>
     )
   }
 
+  if (accounts.length === 0 && caisses.length === 0) {
+    return (
+      <div className="p-4 rounded-xl bg-saving-soft text-saving-strong text-sm font-semibold">
+        Créez d’abord un compte (menu Comptes) pour pouvoir enregistrer une dépense.
+      </div>
+    )
+  }
+
+  const today = localISODate()
+  const yesterday = localISODate(-1)
+  const fmt = (n: number, cur: string) => `${Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${cur}`
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
       {submitError && (
-        <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/30 flex items-start space-x-3 text-red-600 dark:text-red-400">
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-          <p className="text-xs">{submitError}</p>
+        <div role="alert" className="p-3 rounded-xl bg-expense-soft text-expense flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="text-sm font-semibold">{submitError}</p>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Title */}
-        <div className="md:col-span-2 space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Titre</label>
+      {/* 1. Montant : la seule information qu'on a toujours en tête */}
+      <div className="space-y-1.5">
+        <Label htmlFor="expense-amount">Montant</Label>
+        <div className={cn(
+          'flex items-center rounded-2xl border bg-surface-subtle px-4 focus-within:ring-2 focus-within:ring-[var(--ring)]',
+          errors.amount ? 'border-expense' : 'border-input',
+        )}>
+          <span className="text-2xl font-extrabold text-expense" aria-hidden="true">−</span>
           <input
-            {...register('title')}
+            id="expense-amount"
+            {...register('amount')}
             type="text"
-            placeholder="Abonnement Netflix, Uber, Déjeuner..."
-            className="w-full px-3.5 py-2 rounded-lg border border-[var(--border)] bg-transparent text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all placeholder:text-[var(--muted-foreground)]/50"
+            inputMode="decimal"
+            autoComplete="off"
+            autoFocus
+            placeholder="0"
+            aria-invalid={errors.amount ? true : undefined}
+            className="h-16 w-full min-w-0 bg-transparent px-2 text-[32px] outline-none focus-visible:outline-none font-extrabold tabular-nums text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
           />
-          {errors.title && <p className="text-xs text-red-500 font-medium">{errors.title.message?.toString()}</p>}
+          <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-sm font-bold text-muted-foreground">{currency}</span>
+        </div>
+        {fieldError(errors.amount?.message)}
+      </div>
+
+      {/* 2. Libellé */}
+      <div className="space-y-1.5">
+        <Label htmlFor="expense-title">Libellé</Label>
+        <Input
+          id="expense-title"
+          {...register('title')}
+          placeholder="Courses, taxi, déjeuner…"
+          autoComplete="off"
+          aria-invalid={errors.title ? true : undefined}
+        />
+        {fieldError(errors.title?.message)}
+      </div>
+
+      {/* 3. Catégorie */}
+      <div className="space-y-1.5">
+        <Label htmlFor="expense-category">Catégorie</Label>
+        <select
+          id="expense-category"
+          {...register('category_id')}
+          aria-invalid={errors.category_id ? true : undefined}
+          className={cn(
+            'flex h-11 w-full cursor-pointer rounded-lg border bg-surface-subtle px-3 text-[15px] font-medium text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+            errors.category_id ? 'border-expense' : 'border-input',
+          )}
+        >
+          <option value="" disabled>Choisir une catégorie…</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+        {fieldError(errors.category_id?.message)}
+      </div>
+
+      {/* 4. Source et date */}
+      <div className="grid gap-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="expense-source">Payé depuis</Label>
+          <select
+            id="expense-source"
+            {...register('source')}
+            aria-invalid={errors.source ? true : undefined}
+            className="flex h-11 w-full cursor-pointer rounded-lg border border-input bg-surface-subtle px-3 text-[15px] font-medium text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          >
+            {accounts.length > 0 && (
+              <optgroup label="Comptes">
+                {accounts.map((a) => (
+                  <option key={a.id} value={`a:${a.id}`}>{a.name} · {fmt(a.balance, a.currency_code)}</option>
+                ))}
+              </optgroup>
+            )}
+            {caisses.length > 0 && (
+              <optgroup label="Caisses (enveloppes)">
+                {caisses.map((c) => (
+                  <option key={c.id} value={`c:${c.id}`}>{c.name} · reste {fmt(c.remaining, c.currency_code || fallbackCurrency)}</option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          {source.caisse_id && (
+            <p className="text-xs text-muted-foreground">Débitée de la caisse, pas du compte.</p>
+          )}
+          {fieldError(errors.source?.message)}
         </div>
 
-        {/* Amount & Currency */}
         <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Montant</label>
-          <div className="relative">
-            <input
-              {...register('amount')}
-              type="number"
-              step="0.01"
-              placeholder="0.00"
-              className="w-full pl-3.5 pr-14 py-2 rounded-lg border border-[var(--border)] bg-transparent text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all placeholder:text-[var(--muted-foreground)]/50"
-            />
-            <div className="absolute right-3 top-2.5 text-xs font-bold text-[var(--muted-foreground)] uppercase">
-              {user?.currency_code || 'GNF'}
-            </div>
+          <Label htmlFor="expense-date">Date</Label>
+          <div className="flex gap-1.5">
+            {[{ v: today, l: 'Aujourd’hui' }, { v: yesterday, l: 'Hier' }].map((d) => (
+              <button
+                key={d.l}
+                type="button"
+                aria-pressed={date === d.v}
+                onClick={() => setValue('date', d.v, { shouldValidate: true })}
+                className={cn(
+                  'h-11 shrink-0 rounded-full px-3 text-sm font-semibold transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+                  date === d.v ? 'bg-primary-soft text-primary-hover' : 'bg-muted text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {d.l}
+              </button>
+            ))}
+            <Input id="expense-date" type="date" {...register('date')} className="w-auto min-w-0 flex-1 px-3 sm:max-w-48" aria-invalid={errors.date ? true : undefined} />
           </div>
-          {errors.amount && <p className="text-xs text-red-500 font-medium">{errors.amount.message?.toString()}</p>}
-        </div>
-
-        {/* Date */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Date</label>
-          <input
-            {...register('date')}
-            type="date"
-            className="w-full px-3.5 py-2 rounded-lg border border-[var(--border)] bg-transparent text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
-          />
-          {errors.date && <p className="text-xs text-red-500 font-medium">{errors.date.message?.toString()}</p>}
-        </div>
-
-        {/* Account Select */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Compte</label>
-          <select
-            {...register('account_id', {
-              onChange: () => {
-                if (firstAvailableMethod) {
-                  setValue('payment_method', firstAvailableMethod.value)
-                }
-              },
-            })}
-            className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
-          >
-            {accounts.map(acc => (
-              <option key={acc.id} value={acc.id}>
-                {acc.name} ({acc.balance.toLocaleString()} {acc.currency_code})
-              </option>
-            ))}
-          </select>
-          {errors.account_id && <p className="text-xs text-red-500 font-medium">{errors.account_id.message?.toString()}</p>}
-        </div>
-
-        {/* Category Select */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Catégorie</label>
-          <select
-            {...register('category_id')}
-            className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
-          >
-            {categories.map(cat => (
-              <option key={cat.id} value={cat.id}>
-                {iconEmoji(cat.icon)} {cat.name}
-              </option>
-            ))}
-          </select>
-          {errors.category_id && <p className="text-xs text-red-500 font-medium">{errors.category_id.message?.toString()}</p>}
-        </div>
-
-        {/* Caisse (optional) */}
-        <div className="md:col-span-2 space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Caisse (optionnel)</label>
-          <select
-            {...register('caisse_id')}
-            className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
-          >
-            <option value="">— Aucune —</option>
-            {caisses.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.icon || '🎯'} {c.name} (restant : {Number(c.remaining).toLocaleString()} )
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-[var(--muted-foreground)]">
-            Si une caisse est choisie, la dépense sera débitée de la caisse (et non du compte).
-          </p>
-          {errors.caisse_id && <p className="text-xs text-red-500 font-medium">{errors.caisse_id.message?.toString()}</p>}
-        </div>
-
-        {/* Payment Method */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Moyen de paiement</label>
-          <select
-            {...register('payment_method')}
-            className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
-          >
-            {availablePaymentMethods.map((method) => (
-              <option key={method.value} value={method.value}>
-                {method.icon} {method.label}
-              </option>
-            ))}
-          </select>
-          {errors.payment_method && <p className="text-xs text-red-500 font-medium">{errors.payment_method.message?.toString()}</p>}
-        </div>
-
-        {/* Status */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Statut</label>
-          <select
-            {...register('status')}
-            className="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all"
-          >
-            <option value="completed">✅ Complété</option>
-            <option value="pending">⏳ En attente</option>
-            <option value="cancelled">❌ Annulé</option>
-          </select>
-          {errors.status && <p className="text-xs text-red-500 font-medium">{errors.status.message?.toString()}</p>}
-        </div>
-
-        {/* Description */}
-        <div className="md:col-span-2 space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Note / Description</label>
-          <textarea
-            {...register('description')}
-            rows={2}
-            placeholder="Détails supplémentaires ou commentaires..."
-            className="w-full px-3.5 py-2 rounded-lg border border-[var(--border)] bg-transparent text-sm focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all placeholder:text-[var(--muted-foreground)]/50 resize-none"
-          />
+          {fieldError(errors.date?.message)}
         </div>
       </div>
 
-      <div className="flex items-center justify-end space-x-3 pt-3 border-t border-[var(--border)]">
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-4 py-2 text-sm font-semibold rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] transition-colors"
-          >
-            Annuler
-          </button>
-        )}
+      {/* 5. Options rares, repliées */}
+      <div className="rounded-2xl border border-border">
         <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex items-center space-x-2 px-5 py-2 text-sm font-bold text-white bg-primary hover:bg-primary-600 rounded-lg shadow-sm disabled:opacity-50 transition-all cursor-pointer"
+          type="button"
+          onClick={() => setShowMore((v) => !v)}
+          aria-expanded={showMore}
+          aria-controls="expense-more"
+          className="flex min-h-11 w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Enregistrement...</span>
-            </>
-          ) : (
-            <>
-              <Check className="w-4 h-4" />
-              <span>Ajouter la dépense</span>
-            </>
-          )}
+          <span>Plus d’options <span className="font-normal">· paiement, statut, note</span></span>
+          <ChevronDown className={cn('h-4 w-4 transition-transform', showMore && 'rotate-180')} aria-hidden="true" />
         </button>
+        {showMore && (
+          <div id="expense-more" className="grid gap-4 border-t border-border p-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="expense-method">Moyen de paiement</Label>
+              <select
+                id="expense-method"
+                {...register('payment_method')}
+                className="flex h-11 w-full cursor-pointer rounded-lg border border-input bg-surface-subtle px-3 text-[15px] font-medium text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              >
+                {methods.map((m) => (
+                  <option key={m} value={m}>{PAYMENT_METHODS.find((p) => p.value === m)?.label ?? m}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-sm font-semibold text-foreground" id="expense-status-label">Statut</span>
+              <div role="radiogroup" aria-labelledby="expense-status-label" className="flex rounded-full bg-muted p-1">
+                {STATUS_OPTIONS.map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={status === s.value}
+                    onClick={() => setValue('status', s.value)}
+                    className={cn(
+                      'h-9 flex-1 rounded-full text-sm font-semibold transition-colors',
+                      status === s.value ? 'bg-card text-foreground shadow-[var(--shadow-soft)]' : 'text-muted-foreground',
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="expense-note">Note</Label>
+              <Textarea id="expense-note" {...register('description')} rows={2} placeholder="Facultatif" className="resize-none" />
+              {fieldError(errors.description?.message)}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Actions collantes : toujours visibles même si la fenêtre défile. */}
+      <div className="sticky bottom-0 z-10 -mb-1 flex items-center justify-end gap-2 bg-card pb-1 pt-3">
+        {onCancel && (
+          <Button type="button" variant="ghost" onClick={onCancel}>Annuler</Button>
+        )}
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting
+            ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            : <Check className="w-4 h-4" aria-hidden="true" />}
+          {isSubmitting ? 'Enregistrement…' : 'Ajouter la dépense'}
+        </Button>
       </div>
     </form>
   )

@@ -1,7 +1,7 @@
 import { createElement, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  ArrowLeft, ArrowRight, Check, Globe2, Loader2, PartyPopper, Tags, Wallet, Sparkles,
+  ArrowLeft, ArrowRight, Check, Globe2, Loader2, PartyPopper, Tags, Wallet,
 } from 'lucide-react'
 import { api } from '../services/api'
 import { useAuthStore } from '../stores/authStore'
@@ -11,6 +11,7 @@ import { resolveIcon } from '../lib/iconMap'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
+import { CoinMark, CoinRing } from '../components/ui/coin-ring'
 import type { User } from '../types/auth'
 
 interface Category {
@@ -29,7 +30,7 @@ const STEPS = [
 ] as const
 
 const selectClass =
-  'flex h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-sm text-[var(--foreground)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--ring)]'
+  'flex h-11 w-full rounded-lg border border-input bg-surface-subtle px-3 text-[15px] text-foreground cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--ring)]'
 
 function timeZones(): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
@@ -157,13 +158,13 @@ export default function OnboardingPage() {
   const isLast = step === STEPS.length - 1
 
   return (
-    <div className="min-h-screen bg-[var(--background)] flex items-start sm:items-center justify-center p-4 sm:p-6">
-      <main className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-lg shadow-black/5 overflow-hidden">
+    <div className="min-h-screen bg-background flex items-start sm:items-center justify-center p-4 sm:p-6">
+      <main className="w-full max-w-2xl rounded-[28px] bg-card shadow-[var(--shadow-soft)] overflow-hidden">
         {/* En-tête + progression */}
-        <div className="px-5 sm:px-8 pt-6 pb-4 border-b border-[var(--border)]">
+        <div className="px-5 sm:px-8 pt-6 pb-4 border-b border-border">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-indigo-500">
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 text-sm font-bold text-foreground">
+              <CoinMark size={32} />
               Configuration de Fin-Track
             </div>
             {!isLast && (
@@ -171,7 +172,7 @@ export default function OnboardingPage() {
                 type="button"
                 onClick={finish}
                 disabled={busy}
-                className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline-offset-4 hover:underline cursor-pointer min-h-[44px] px-2"
+                className="text-sm text-muted-foreground hover:text-foreground underline-offset-4 hover:underline cursor-pointer min-h-[44px] px-2"
               >
                 Passer le tutoriel
               </button>
@@ -180,27 +181,27 @@ export default function OnboardingPage() {
           <ol className="mt-4 grid grid-cols-4 gap-2" aria-label="Étapes de configuration">
             {STEPS.map((s, i) => (
               <li key={s.key} aria-current={i === step ? 'step' : undefined}>
-                <div className={`h-1.5 rounded-full transition-colors ${i <= step ? 'bg-indigo-500' : 'bg-[var(--border)]'}`} />
-                <p className={`mt-1.5 hidden sm:block text-xs ${i === step ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)]'}`}>
+                <div className={`h-1.5 rounded-full transition-colors ${i <= step ? 'bg-primary' : 'bg-muted'}`} />
+                <p className={`mt-1.5 hidden sm:block text-xs ${i === step ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>
                   {i + 1}. {s.title}
                 </p>
               </li>
             ))}
           </ol>
-          <p className="sm:hidden mt-2 text-xs text-[var(--muted-foreground)]">Étape {step + 1} sur {STEPS.length} — {current.title}</p>
+          <p className="sm:hidden mt-2 text-xs text-muted-foreground">Étape {step + 1} sur {STEPS.length} — {current.title}</p>
         </div>
 
         <div className="px-5 sm:px-8 py-6 space-y-5">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary-hover">
               <current.icon className="w-5 h-5" aria-hidden="true" />
             </div>
-            <h1 className="text-xl font-bold text-[var(--foreground)]">{current.title}</h1>
+            <h1 className="text-[22px] font-extrabold text-foreground">{current.title}</h1>
           </div>
 
           {step === 0 && (
             <div className="space-y-4">
-              <p className="text-sm text-[var(--muted-foreground)]">
+              <p className="text-sm text-muted-foreground">
                 Bienvenue {user?.name?.split(' ')[0] || ''} ! Tous vos totaux (tableau de bord, budgets, rapports) seront
                 exprimés dans votre devise principale ; les comptes dans d’autres devises sont convertis au taux du jour.
               </p>
@@ -216,7 +217,7 @@ export default function OnboardingPage() {
                   <select id="ob-timezone" className={selectClass} value={timezone} onChange={(e) => setTimezone(e.target.value)}>
                     {zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
                   </select>
-                  <p className="text-xs text-[var(--muted-foreground)]">Détecté automatiquement : {detectedTz}</p>
+                  <p className="text-xs text-muted-foreground">Détecté automatiquement : {detectedTz}</p>
                 </div>
               </div>
             </div>
@@ -224,12 +225,12 @@ export default function OnboardingPage() {
 
           {step === 1 && (
             <div className="space-y-4">
-              <p className="text-sm text-[var(--muted-foreground)]">
+              <p className="text-sm text-muted-foreground">
                 Un compte représente un endroit où se trouve votre argent : compte bancaire, espèces, mobile money…
                 Indiquez son solde actuel ; vous pourrez en ajouter d’autres plus tard.
               </p>
               {existingAccounts !== null && existingAccounts > 0 && (
-                <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-600">
+                <p className="rounded-lg bg-income-soft px-3 py-2 text-sm font-semibold text-primary-hover">
                   Vous avez déjà {existingAccounts} compte(s). Vous pouvez en ajouter un autre ou continuer.
                 </p>
               )}
@@ -260,13 +261,13 @@ export default function OnboardingPage() {
 
           {step === 2 && (
             <div className="space-y-4">
-              <p className="text-sm text-[var(--muted-foreground)]">
+              <p className="text-sm text-muted-foreground">
                 Ces catégories vous appartiennent. Décochez celles dont vous n’avez pas besoin ; vous pourrez les
                 renommer, en créer d’autres ou les restaurer depuis Configuration › Catégories.
               </p>
               {(['expense', 'income'] as const).map((type) => (
                 <fieldset key={type} className="space-y-2">
-                  <legend className="text-sm font-semibold text-[var(--foreground)] mb-2">
+                  <legend className="text-sm font-semibold text-foreground mb-2">
                     {type === 'expense' ? 'Dépenses' : 'Revenus'}
                   </legend>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -275,13 +276,13 @@ export default function OnboardingPage() {
                       return (
                         <label
                           key={c.id}
-                          className={`flex min-h-[44px] items-center gap-3 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${checked ? 'border-indigo-500/50 bg-indigo-500/5' : 'border-[var(--border)] opacity-60'}`}
+                          className={`flex min-h-[44px] items-center gap-3 rounded-lg border px-3 py-2 cursor-pointer transition-colors ${checked ? 'border-primary/40 bg-primary-soft/50' : 'border-border opacity-60'}`}
                         >
-                          <input type="checkbox" className="h-4 w-4 accent-indigo-500" checked={checked} onChange={() => toggle(c.id)} />
+                          <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={checked} onChange={() => toggle(c.id)} />
                           <span className="flex h-7 w-7 items-center justify-center rounded-md" style={{ backgroundColor: `${c.color || '#6B7280'}22`, color: c.color || '#6B7280' }}>
                             {createElement(resolveIcon(c.icon), { className: 'w-4 h-4', 'aria-hidden': true })}
                           </span>
-                          <span className="text-sm text-[var(--foreground)]">{c.name}</span>
+                          <span className="text-sm text-foreground">{c.name}</span>
                         </label>
                       )
                     })}
@@ -293,7 +294,10 @@ export default function OnboardingPage() {
 
           {step === 3 && (
             <div className="space-y-4">
-              <p className="text-sm text-[var(--muted-foreground)]">Votre espace est configuré. Pour aller plus loin :</p>
+              <div className="flex items-center gap-4 rounded-[var(--radius-xl)] bg-surface-subtle p-4">
+                <CoinRing value={100} size={72} tone="primary" label="Configuration terminée" />
+                <p className="text-[15px] font-bold text-foreground">Votre espace est configuré. Pour aller plus loin :</p>
+              </div>
               <ul className="space-y-2 text-sm">
                 {[
                   'Créez une caisse pour réserver une enveloppe (courses, voyage…).',
@@ -301,36 +305,36 @@ export default function OnboardingPage() {
                   'Utilisez la saisie rapide pour enregistrer plusieurs opérations d’un coup.',
                 ].map((tip) => (
                   <li key={tip} className="flex items-start gap-2">
-                    <Check className="w-4 h-4 mt-0.5 text-emerald-500 shrink-0" aria-hidden="true" />
-                    <span className="text-[var(--foreground)]">{tip}</span>
+                    <Check className="w-4 h-4 mt-0.5 text-primary shrink-0" aria-hidden="true" />
+                    <span className="text-foreground">{tip}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          {error && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="rounded-lg bg-expense-soft px-3 py-2 text-sm font-semibold text-expense">{error}</p>}
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-5 sm:px-8 py-4 border-t border-[var(--border)] bg-[var(--muted)]/30">
+        <div className="flex items-center justify-between gap-3 px-5 sm:px-8 py-4 border-t border-border bg-surface-subtle">
           <Button
             variant="ghost"
             onClick={() => setStep((s) => Math.max(0, s - 1))}
             disabled={step === 0 || busy}
-            className="cursor-pointer min-h-[44px]"
+            
           >
             <ArrowLeft className="w-4 h-4 mr-1.5" /> Retour
           </Button>
           <div className="flex items-center gap-2">
             {step === 1 && (
-              <Button variant="secondary" onClick={() => setStep(2)} disabled={busy} className="cursor-pointer min-h-[44px]">
+              <Button variant="secondary" onClick={() => setStep(2)} disabled={busy} >
                 Plus tard
               </Button>
             )}
             <Button
               onClick={step === 0 ? savePreferences : step === 1 ? saveAccount : step === 2 ? saveCategories : finish}
               disabled={busy}
-              className="cursor-pointer min-h-[44px]"
+              
             >
               {busy && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
               {isLast ? 'Accéder au tableau de bord' : step === 1 ? 'Créer le compte' : 'Continuer'}

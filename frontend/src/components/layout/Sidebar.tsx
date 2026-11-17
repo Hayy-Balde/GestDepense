@@ -10,6 +10,8 @@ import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useUIStore } from '@/stores/uiStore'
 import { useAuthStore } from '@/stores/authStore'
+import { authService } from '@/services/auth'
+import { CoinMark } from '@/components/ui/coin-ring'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -17,7 +19,7 @@ import { getInitials } from '@/lib/utils'
 
 const navItems = [
   { section: 'Principal', items: [
-    { path: '/', label: 'Dashboard', icon: LayoutDashboard },
+    { path: '/', label: 'Accueil', icon: LayoutDashboard },
     { path: '/depenses', label: 'Dépenses', icon: ArrowDownCircle },
     { path: '/revenus', label: 'Revenus', icon: ArrowUpCircle },
     { path: '/saisie-rapide', label: 'Saisie rapide', icon: ListPlus },
@@ -51,6 +53,8 @@ const configItems = [
 export function Sidebar() {
   const { sidebarCollapsed, setSidebarCollapsed, mobileMenuOpen, setMobileMenuOpen } = useUIStore()
   const { user, logout } = useAuthStore()
+  // Révoquer le jeton côté serveur avant de vider l'état local (comme MobileNav).
+  const handleLogout = () => { authService.logout().catch(() => undefined).finally(logout) }
   const location = useLocation()
   const [configOpen, setConfigOpen] = useState(() =>
     location.pathname.startsWith('/configuration'),
@@ -66,7 +70,7 @@ export function Sidebar() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 lg:hidden"
+            className="fixed inset-0 bg-[rgb(30_42_43/0.4)] backdrop-blur-[2px] z-[55] lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
           />
         )}
@@ -75,22 +79,20 @@ export function Sidebar() {
       {/* Sidebar */}
       <motion.aside
         className={cn(
-          'fixed left-0 top-0 h-full z-50 flex flex-col border-r border-[var(--border)] bg-[var(--card)]',
+          'fixed left-0 top-0 h-full z-[60] flex flex-col border-r border-border bg-surface-subtle',
           'transition-all duration-300 ease-out',
           'lg:relative lg:translate-x-0',
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
         )}
-        style={{ width: sidebarCollapsed ? 72 : 260 }}
+        style={{ width: sidebarCollapsed ? 76 : 272 }}
       >
         {/* Logo */}
-        <div className="flex items-center gap-3 px-4 h-16 border-b border-[var(--border)]">
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl gradient-primary shadow-md">
-            <Wallet className="w-5 h-5 text-white" />
-          </div>
+        <div className="flex items-center gap-3 px-4 h-16 border-b border-border">
+          <CoinMark size={36} className="shrink-0" />
           {!sidebarCollapsed && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col">
-              <span className="font-bold text-base tracking-tight">Fin-Track</span>
-              <span className="text-[10px] text-[var(--muted-foreground)] -mt-0.5">Suivi de finances</span>
+              <span className="font-extrabold text-[17px] tracking-tight">Fin-Track</span>
+              <span className="text-xs text-muted-foreground -mt-0.5">Suivi de finances</span>
             </motion.div>
           )}
 
@@ -100,6 +102,7 @@ export function Sidebar() {
             size="icon-sm"
             className="ml-auto lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
+            aria-label="Fermer le menu"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -110,7 +113,7 @@ export function Sidebar() {
           {navItems.map((group) => (
             <div key={group.section}>
               {!sidebarCollapsed && (
-                <h3 className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-[var(--muted-foreground)]">
+                <h3 className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   {group.section}
                 </h3>
               )}
@@ -124,14 +127,14 @@ export function Sidebar() {
                       to={item.path}
                       onClick={() => setMobileMenuOpen(false)}
                       className={cn(
-                        'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
-                        'hover:bg-[var(--secondary)]',
-                        isActive && 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-md hover:bg-[var(--primary)]',
-                        !isActive && 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]',
+                        'flex items-center gap-3 px-3 min-h-11 rounded-[14px] text-[15px] transition-colors duration-150',
+                        isActive
+                          ? 'bg-primary-soft text-primary-hover font-bold'
+                          : 'font-semibold text-muted-foreground hover:bg-muted hover:text-foreground',
                         sidebarCollapsed && 'justify-center px-2',
                       )}
                     >
-                      <item.icon className={cn('w-5 h-5 shrink-0', isActive && 'text-[var(--primary-foreground)]')} />
+                      <item.icon className="w-5 h-5 shrink-0" aria-hidden="true" />
                       {!sidebarCollapsed && <span>{item.label}</span>}
                     </NavLink>
                   )
@@ -143,13 +146,13 @@ export function Sidebar() {
           {/* Configuration section */}
           <div>
             {!sidebarCollapsed && (
-              <h3 className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-[var(--muted-foreground)]">
+              <h3 className="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Configuration
               </h3>
             )}
             {sidebarCollapsed ? (
               <div className="space-y-1">
-                <div className="flex items-center justify-center px-3 py-2.5 rounded-xl text-[var(--muted-foreground)]">
+                <div className="flex items-center justify-center px-3 min-h-11 rounded-[14px] text-muted-foreground">
                   <Settings className="w-5 h-5 shrink-0" />
                 </div>
               </div>
@@ -159,10 +162,9 @@ export function Sidebar() {
                   to="/configuration"
                   onClick={() => { setConfigOpen(!configOpen); setMobileMenuOpen(false) }}
                   className={cn(
-                    'flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
-                    'hover:bg-[var(--secondary)]',
-                    configActive && 'bg-[var(--secondary)]/60 text-[var(--foreground)]',
-                    'text-[var(--muted-foreground)]',
+                    'flex items-center justify-between px-3 min-h-11 rounded-[14px] text-[15px] font-semibold transition-colors duration-150',
+                    configActive ? 'text-foreground' : 'text-muted-foreground',
+                    'hover:bg-muted hover:text-foreground',
                   )}
                 >
                   <span className="flex items-center gap-3">
@@ -181,7 +183,7 @@ export function Sidebar() {
                       transition={{ duration: 0.2 }}
                       className="overflow-hidden"
                     >
-                      <div className="mt-1 space-y-1 pl-4 border-l border-[var(--border)]">
+                      <div className="mt-1 space-y-1 ml-5 pl-3 border-l border-border">
                         {configItems.map((item) => {
                           const isActive = location.pathname === item.path
                           return (
@@ -190,13 +192,13 @@ export function Sidebar() {
                               to={item.path}
                               onClick={() => setMobileMenuOpen(false)}
                               className={cn(
-                                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200',
-                                'hover:bg-[var(--secondary)]',
-                                isActive && 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-md hover:bg-[var(--primary)]',
-                                !isActive && 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]',
+                                'flex items-center gap-3 px-3 min-h-10 rounded-xl text-sm transition-colors duration-150',
+                                isActive
+                                  ? 'bg-primary-soft text-primary-hover font-bold'
+                                  : 'font-semibold text-muted-foreground hover:bg-muted hover:text-foreground',
                               )}
                             >
-                              <item.icon className={cn('w-4 h-4 shrink-0', isActive && 'text-[var(--primary-foreground)]')} />
+                              <item.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                               <span>{item.label}</span>
                             </NavLink>
                           )
@@ -218,9 +220,10 @@ export function Sidebar() {
             to="/parametres"
             onClick={() => setMobileMenuOpen(false)}
             className={cn(
-              'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
-              'hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]',
-              location.pathname === '/parametres' && 'bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary)]',
+              'flex items-center gap-3 px-3 min-h-11 rounded-[14px] text-[15px] transition-colors duration-150',
+              location.pathname === '/parametres'
+                ? 'bg-primary-soft text-primary-hover font-bold'
+                : 'font-semibold text-muted-foreground hover:bg-muted hover:text-foreground',
               sidebarCollapsed && 'justify-center px-2',
             )}
           >
@@ -230,34 +233,37 @@ export function Sidebar() {
         </div>
 
         {/* User section */}
-        <div className={cn('p-3 border-t border-[var(--border)]', sidebarCollapsed && 'flex justify-center')}>
+        <div className={cn('p-3 border-t border-border', sidebarCollapsed && 'flex justify-center')}>
           {!sidebarCollapsed ? (
-            <div className="flex items-center gap-3 p-2 rounded-xl bg-[var(--secondary)]/50">
+            <div className="flex items-center gap-3 p-2 rounded-2xl bg-card">
               <Avatar className="h-9 w-9">
                 <AvatarFallback className="text-xs">{getInitials(user?.name || 'U')}</AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{user?.name}</p>
-                <p className="text-xs text-[var(--muted-foreground)] truncate">{user?.email}</p>
+                <p className="text-sm font-bold truncate">{user?.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
               </div>
-              <Button variant="ghost" size="icon-sm" onClick={logout} title="Déconnexion">
+              <Button variant="ghost" size="icon-sm" onClick={handleLogout} title="Déconnexion" aria-label="Déconnexion">
                 <LogOut className="w-4 h-4" />
               </Button>
             </div>
           ) : (
-            <Avatar className="h-9 w-9 cursor-pointer" onClick={logout}>
-              <AvatarFallback className="text-xs">{getInitials(user?.name || 'U')}</AvatarFallback>
-            </Avatar>
+            <Button variant="ghost" size="icon" onClick={handleLogout} title="Déconnexion" aria-label="Déconnexion">
+              <LogOut className="w-4 h-4" />
+            </Button>
           )}
         </div>
 
         {/* Collapse button (desktop only) */}
         <button
+          type="button"
           onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+          aria-label={sidebarCollapsed ? 'Déplier le menu' : 'Replier le menu'}
           className={cn(
-            'hidden lg:flex absolute -right-3 top-20 w-6 h-6 items-center justify-center',
-            'rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]',
-            'hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors shadow-sm',
+            'hidden lg:flex absolute -right-3.5 top-20 w-7 h-7 items-center justify-center',
+            'rounded-full border border-border bg-card text-muted-foreground',
+            'hover:text-foreground hover:bg-muted transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
           )}
         >
           {sidebarCollapsed ? <ChevronRight className="w-3 h-3" /> : <ChevronLeft className="w-3 h-3" />}

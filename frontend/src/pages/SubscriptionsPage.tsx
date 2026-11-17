@@ -18,8 +18,9 @@ import {
 import { api } from '../services/api'
 import type { Subscription, SubscriptionFormData, BillingCycle } from '../types'
 import type { Account } from '../types/account'
-import { useAuthStore } from '../stores/authStore'
 import { useConfig } from '../hooks/useConfig'
+import { useProfileCurrency } from '../hooks/useProfileCurrency'
+import { UnconvertedNote } from '../components/ui/unconverted-note'
 import { cn } from '../lib/utils'
 import {
   Dialog,
@@ -83,9 +84,8 @@ function SkeletonCard() {
 }
 
 export default function SubscriptionsPage() {
-  const { user } = useAuthStore()
   const { billingCycles, currencies } = useConfig()
-  const currency = user?.currency_code || 'GNF'
+  const { currency, toProfile } = useProfileCurrency()
 
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
   const [loading, setLoading] = useState(true)
@@ -134,10 +134,18 @@ export default function SubscriptionsPage() {
 
   const annual = (s: Subscription) => Number(s.amount) * annualMultiplier[s.billing_cycle]
 
+  // Totaux dans la devise du profil : chaque abonnement est converti depuis sa devise.
+  const unconvertedSet = new Set<string>()
+  const inProfile = (s: Subscription, amount: number) => {
+    const v = toProfile(amount, s.currency_code)
+    if (v === null) { unconvertedSet.add(s.currency_code); return 0 }
+    return v
+  }
+
   const totalMonthly = subscriptions
     .filter((s) => s.is_active)
     .reduce((sum, s) => {
-      const amt = Number(s.amount)
+      const amt = inProfile(s, Number(s.amount))
       if (s.billing_cycle === 'monthly') return sum + amt
       if (s.billing_cycle === 'yearly') return sum + amt / 12
       if (s.billing_cycle === 'weekly') return sum + amt * 52 / 12
@@ -147,9 +155,10 @@ export default function SubscriptionsPage() {
 
   const totalAnnual = subscriptions
     .filter((s) => s.is_active)
-    .reduce((sum, s, ) => sum + annual(s), 0)
+    .reduce((sum, s) => sum + inProfile(s, annual(s)), 0)
 
   const activeCount = subscriptions.filter((s) => s.is_active).length
+  const unconverted = Array.from(unconvertedSet)
 
   const upcoming = [7, 14, 30].map((days) => {
     const today = new Date()
@@ -162,7 +171,7 @@ export default function SubscriptionsPage() {
     return {
       days,
       count: upcomingItems.length,
-      total: upcomingItems.reduce((sum, s) => sum + Number(s.amount), 0),
+      total: upcomingItems.reduce((sum, s) => sum + inProfile(s, Number(s.amount)), 0),
     }
   })
 
@@ -302,7 +311,7 @@ export default function SubscriptionsPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-500">
+            <div className="p-1.5 rounded-lg bg-primary-soft text-primary">
               <RefreshCw className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">
@@ -323,7 +332,7 @@ export default function SubscriptionsPage() {
 
       {/* Error banner */}
       {error && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-400 flex items-center gap-2">
+        <div className="rounded-xl border border-saving/40 bg-saving-soft px-4 py-3 text-sm text-saving-strong flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -343,6 +352,8 @@ export default function SubscriptionsPage() {
           ))}
         </div>
       ) : (
+        <>
+        <UnconvertedNote codes={unconverted} />
         <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
           <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5">
             <p className="text-sm font-medium text-[var(--muted-foreground)]">
@@ -369,6 +380,7 @@ export default function SubscriptionsPage() {
             </p>
           </div>
         </div>
+        </>
       )}
 
       {/* Upcoming payments */}
@@ -376,7 +388,7 @@ export default function SubscriptionsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-cyan-500" />
+              <Calendar className="w-4 h-4 text-primary" />
               Paiements à venir
             </CardTitle>
             <CardDescription>
@@ -510,7 +522,7 @@ export default function SubscriptionsPage() {
                           className={cn(
                             'flex items-center gap-1.5 text-xs font-medium',
                             isUrgent
-                              ? 'text-red-500'
+                              ? 'text-expense'
                               : 'text-[var(--muted-foreground)]'
                           )}
                         >
@@ -543,7 +555,7 @@ export default function SubscriptionsPage() {
                             href={sub.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-cyan-500 hover:underline truncate"
+                            className="text-primary hover:underline truncate"
                           >
                             {sub.url}
                           </a>
@@ -560,7 +572,7 @@ export default function SubscriptionsPage() {
                         className={cn(
                           'inline-flex items-center gap-1.5 text-xs font-medium transition-colors',
                           sub.is_active
-                            ? 'text-green-500 hover:text-green-600'
+                            ? 'text-income hover:text-income'
                             : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                         )}
                       >
@@ -605,7 +617,7 @@ export default function SubscriptionsPage() {
                           size="icon-sm"
                           onClick={() => setConfirmDeleteId(sub.id)}
                           disabled={deleting === sub.id}
-                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                          className="text-expense hover:text-expense hover:bg-expense-soft"
                         >
                           <svg
                             className="w-3.5 h-3.5"
@@ -636,7 +648,7 @@ export default function SubscriptionsPage() {
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold flex items-center gap-2">
-              <RefreshCw className="w-4 h-4 text-cyan-500" />
+              <RefreshCw className="w-4 h-4 text-primary" />
               {editing ? 'Modifier l\'abonnement' : 'Nouvel Abonnement'}
             </DialogTitle>
             <DialogDescription>
@@ -655,7 +667,7 @@ export default function SubscriptionsPage() {
                 {...register('name', { required: 'Le nom est requis' })}
               />
               {errors.name && (
-                <p className="text-xs text-red-500">{errors.name.message}</p>
+                <p className="text-xs text-expense">{errors.name.message}</p>
               )}
             </div>
 
@@ -674,7 +686,7 @@ export default function SubscriptionsPage() {
                   })}
                 />
                 {errors.amount && (
-                  <p className="text-xs text-red-500">
+                  <p className="text-xs text-expense">
                     {errors.amount.message}
                   </p>
                 )}
@@ -684,7 +696,7 @@ export default function SubscriptionsPage() {
                 <Label htmlFor="currency_code">Devise</Label>
                 <select
                   id="currency_code"
-                  className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   {...register('currency_code')}
                 >
                   {currencies.map((c) => (
@@ -701,7 +713,7 @@ export default function SubscriptionsPage() {
                 <Label htmlFor="billing_cycle">Cycle de facturation</Label>
                 <select
                   id="billing_cycle"
-                  className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   {...register('billing_cycle')}
                 >
                   {billingCycles.map((bc) => (
@@ -722,7 +734,7 @@ export default function SubscriptionsPage() {
                   })}
                 />
                 {errors.next_billing_date && (
-                  <p className="text-xs text-red-500">
+                  <p className="text-xs text-expense">
                     {errors.next_billing_date.message}
                   </p>
                 )}
@@ -791,7 +803,7 @@ export default function SubscriptionsPage() {
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                    className="w-4 h-4 rounded border-border text-primary focus:ring-[var(--ring)]"
                     {...register('is_active')}
                   />
                   <span className="text-sm font-medium text-[var(--foreground)]">

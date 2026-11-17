@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
 import { ArrowRightLeft, Wallet, FolderOpen, Loader2, AlertCircle, CheckCircle2 } from "lucide-react"
 import { accountService, caisseService } from "../services/api"
-import { useAuthStore } from "../stores/authStore"
 import type { Account } from "../types/account"
 import type { Caisse } from "../types"
 import { Card } from "../components/ui/card"
@@ -14,8 +14,7 @@ const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigit
 type Entity = { type: "account" | "caisse"; id: string; name: string; amount: number; currency: string }
 
 export default function MigrationPage() {
-  const { user } = useAuthStore()
-  const currency = user?.currency_code || "GNF"
+  const { currency } = useProfileCurrency()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [caisses, setCaisses] = useState<Caisse[]>([])
   const [source, setSource] = useState<Entity | null>(null)
@@ -29,12 +28,12 @@ export default function MigrationPage() {
 
   const sources = [
     ...accounts.map<Entity>((a) => ({ type: "account" as const, id: a.id, name: a.name, amount: Number(a.balance), currency: a.currency_code })),
-    ...caisses.filter((c) => c.status !== "closed").map<Entity>((c) => ({ type: "caisse" as const, id: c.id, name: c.name, amount: Number(c.remaining), currency })),
+    ...caisses.filter((c) => c.status !== "closed").map<Entity>((c) => ({ type: "caisse" as const, id: c.id, name: c.name, amount: Number(c.remaining), currency: c.currency_code || c.source_account?.currency_code || currency })),
   ]
 
   const destinations = [
     ...accounts.map<Entity>((a) => ({ type: "account" as const, id: a.id, name: a.name, amount: Number(a.balance), currency: a.currency_code })),
-    ...caisses.filter((c) => c.status !== "closed").map<Entity>((c) => ({ type: "caisse" as const, id: c.id, name: c.name, amount: Number(c.remaining), currency })),
+    ...caisses.filter((c) => c.status !== "closed").map<Entity>((c) => ({ type: "caisse" as const, id: c.id, name: c.name, amount: Number(c.remaining), currency: c.currency_code || c.source_account?.currency_code || currency })),
   ].filter((e) => !(source && e.id === source.id && e.type === source.type))
 
   useEffect(() => {

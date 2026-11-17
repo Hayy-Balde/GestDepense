@@ -13,12 +13,12 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../..
 import { cn } from '../../lib/utils'
 
 const CONFIG_ITEMS = [
-  { path: '/configuration/types-de-comptes', label: 'Types de Comptes', description: 'Bank, cash, mobile money…', icon: Building2, color: '#4F46E5' },
-  { path: '/configuration/methodes-de-paiement', label: 'Méthodes de Paiement', description: 'Espèces, virement, carte…', icon: CreditCard, color: '#0EA5E9' },
-  { path: '/configuration/cycles-de-facturation', label: 'Cycles de Facturation', description: 'Hebdo, mensuel, trimestriel…', icon: RefreshCw, color: '#10B981' },
-  { path: '/configuration/types-de-dette', label: 'Types de Dettes', description: 'Prêté ou emprunté', icon: HandCoins, color: '#F59E0B' },
-  { path: '/configuration/devises', label: 'Devises', description: 'GNF, EUR, USD, XOF…', icon: Bitcoin, color: '#F97316' },
-  { path: '/configuration/categories', label: 'Catégories', description: 'Dépenses et revenus', icon: Tags, color: '#EC4899' },
+  { path: '/configuration/types-de-comptes', label: 'Types de Comptes', description: 'Bank, cash, mobile money…', icon: Building2 },
+  { path: '/configuration/methodes-de-paiement', label: 'Méthodes de Paiement', description: 'Espèces, virement, carte…', icon: CreditCard },
+  { path: '/configuration/cycles-de-facturation', label: 'Cycles de Facturation', description: 'Hebdo, mensuel, trimestriel…', icon: RefreshCw },
+  { path: '/configuration/types-de-dette', label: 'Types de Dettes', description: 'Prêté ou emprunté', icon: HandCoins },
+  { path: '/configuration/devises', label: 'Devises', description: 'GNF, EUR, USD, XOF…', icon: Bitcoin },
+  { path: '/configuration/categories', label: 'Catégories', description: 'Dépenses et revenus', icon: Tags },
 ]
 
 export default function ConfigIndexPage() {
@@ -27,7 +27,7 @@ export default function ConfigIndexPage() {
       <div className="flex flex-col justify-between items-start gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-500">
+            <div className="p-1.5 rounded-lg bg-primary-soft text-primary">
               <Settings2 className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">
@@ -54,13 +54,10 @@ export default function ConfigIndexPage() {
             transition={{ delay: index * 0.05, duration: 0.3 }}
           >
             <Link to={item.path} className="block group">
-              <Card className="h-full transition-all duration-200 group-hover:shadow-md group-hover:-translate-y-0.5">
+              <Card className="h-full transition-all duration-200 group-hover:bg-surface-subtle">
                 <CardHeader>
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center mb-2"
-                    style={{ backgroundColor: `${item.color}20`, color: item.color }}
-                  >
-                    <item.icon className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center mb-2 bg-primary-soft text-primary-hover">
+                    <item.icon className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <CardTitle className={cn('text-base font-semibold')}>{item.label}</CardTitle>
                   <CardDescription className="text-xs">{item.description}</CardDescription>

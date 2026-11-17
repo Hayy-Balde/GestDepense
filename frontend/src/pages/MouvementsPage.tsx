@@ -101,7 +101,7 @@ export default function MouvementsPage() {
       <div className="flex flex-wrap gap-2">
         <Badge
           onClick={() => setFilter("all")}
-          className={cn("cursor-pointer", filter === "all" && "bg-[var(--primary)] text-white")}
+          className={cn("cursor-pointer", filter === "all" && "bg-[var(--primary)] text-primary-foreground")}
           variant={filter === "all" ? "default" : "secondary"}
         >Tous</Badge>
         {TYPE_ORDER.map((t) => (

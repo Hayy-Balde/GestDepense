@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useProfileCurrency } from '@/hooks/useProfileCurrency'
 import { expenseService } from '@/services/api'
 import { useMonthStore } from '@/stores/monthStore'
-import { useAuthStore } from '@/stores/authStore'
 import type { ExpenseBilan } from '@/types/expense'
 import { iconEmoji } from '@/lib/iconMap'
 import { TrendingDown, TrendingUp, Wallet, Repeat, Zap, Loader2 } from 'lucide-react'
@@ -22,8 +22,7 @@ const EMPTY: ExpenseBilan = {
 
 export default function ExpenseBilan() {
   const { currentMonth, currentYear } = useMonthStore()
-  const { user } = useAuthStore()
-  const currency = user?.currency_code || 'GNF'
+  const { currency } = useProfileCurrency()
   const [data, setData] = useState<ExpenseBilan>(EMPTY)
   const [loading, setLoading] = useState(true)
 
@@ -125,7 +124,7 @@ export default function ExpenseBilan() {
                 <span className="truncate">{data.highest_amount_category.category}</span>
               </p>
               <p className="text-xs mt-1 font-medium text-[var(--destructive)]">
-                {fmt(data.highest_amount_category.amount)} {currency} · {data.highest_amount_category.percentage}% du total
+                {fmt(data.highest_amount_category.amount)} {currency} · {Number(data.highest_amount_category.percentage).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % du total
               </p>
             </>
           ) : (

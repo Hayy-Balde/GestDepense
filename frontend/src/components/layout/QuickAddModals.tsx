@@ -5,37 +5,37 @@ import { useQuickAddStore } from '../../stores/quickAddStore'
 import { TrendingUp, TrendingDown } from 'lucide-react'
 
 export function QuickAddModals() {
-  const { expenseOpen, incomeOpen, closeExpense, closeIncome } = useQuickAddStore()
+  const { expenseOpen, incomeOpen, closeExpense, closeIncome, expenseSaved, incomeSaved } = useQuickAddStore()
 
   return (
     <>
       <Dialog open={expenseOpen} onOpenChange={closeExpense}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center space-x-2">
-              <span className="p-1 rounded-lg bg-red-500/10 text-red-500"><TrendingDown className="w-4 h-4" /></span>
+            <DialogTitle className="text-xl font-bold flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-expense-soft text-expense"><TrendingDown className="w-4 h-4" aria-hidden="true" /></span>
               <span>Ajouter une dépense</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Remplissez les détails ci-dessous pour enregistrer la transaction.
+              Le montant est déduit du compte ou de la caisse choisi.
             </DialogDescription>
           </DialogHeader>
-          <ExpenseForm onSuccess={closeExpense} onCancel={closeExpense} />
+          <ExpenseForm onSuccess={expenseSaved} onCancel={closeExpense} />
         </DialogContent>
       </Dialog>
 
       <Dialog open={incomeOpen} onOpenChange={closeIncome}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center space-x-2">
-              <span className="p-1 rounded-lg bg-green-500/10 text-green-500"><TrendingUp className="w-4 h-4" /></span>
+            <DialogTitle className="text-xl font-bold flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-income-soft text-income"><TrendingUp className="w-4 h-4" aria-hidden="true" /></span>
               <span>Ajouter un revenu</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
               Remplissez les détails ci-dessous pour enregistrer une entrée d'argent.
             </DialogDescription>
           </DialogHeader>
-          <IncomeForm onSuccess={closeIncome} onCancel={closeIncome} />
+          <IncomeForm onSuccess={incomeSaved} onCancel={closeIncome} />
         </DialogContent>
       </Dialog>
     </>

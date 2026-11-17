@@ -26,9 +26,9 @@ const CURRENCIES = [
 ];
 
 const strengthConfig = [
-  { label: "Faible", color: "bg-red-500", min: 0 },
-  { label: "Moyen", color: "bg-yellow-500", min: 2 },
-  { label: "Fort", color: "bg-green-500", min: 4 },
+  { label: "Faible", color: "bg-expense", min: 0 },
+  { label: "Moyen", color: "bg-saving", min: 2 },
+  { label: "Fort", color: "bg-primary", min: 4 },
 ];
 
 function getPasswordStrength(pw: string): { score: number; label: string; color: string; width: string } {
@@ -108,7 +108,7 @@ export default function RegisterPage() {
             <Input
               type="text"
               placeholder="Jean Dupont"
-              className="pl-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="pl-10 h-11"
               {...register("name", { required: "Le nom est requis" })}
             />
           </div>
@@ -126,7 +126,7 @@ export default function RegisterPage() {
             <Input
               type="email"
               placeholder="vous@exemple.com"
-              className="pl-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="pl-10 h-11"
               {...register("email", {
                 required: "L'email est requis",
                 pattern: {
@@ -150,7 +150,7 @@ export default function RegisterPage() {
             <Input
               type={showPassword ? "text" : "password"}
               placeholder={PASSWORD_HINT}
-              className="pl-10 pr-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="pl-10 pr-10 h-11"
               {...register("password", {
                 required: "Le mot de passe est requis",
                 validate: (value: string) => passwordPolicyError(value) ?? true,
@@ -172,14 +172,14 @@ export default function RegisterPage() {
           )}
           {password && password.length > 0 && (
             <div className="space-y-1">
-              <div className="h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+              <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: strength.width }}
                   className={`h-full rounded-full ${strength.color} transition-all`}
                 />
               </div>
-              <p className={`text-[11px] ${strength.score <= 1 ? "text-red-500" : strength.score <= 3 ? "text-yellow-500" : "text-green-500"}`}>
+              <p className={`text-xs font-semibold ${strength.score <= 1 ? "text-expense" : strength.score <= 3 ? "text-saving-strong" : "text-income"}`}>
                 Sécurité : {strength.label}
               </p>
             </div>
@@ -193,7 +193,7 @@ export default function RegisterPage() {
             <Input
               type="password"
               placeholder="Répétez le mot de passe"
-              className="pl-10 h-11 bg-[var(--secondary)]/50 border-[var(--input)] focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="pl-10 h-11"
               {...register("password_confirmation", {
                 required: "Confirmez le mot de passe",
                 validate: (value) => value === password || "Les mots de passe ne correspondent pas",
@@ -213,7 +213,7 @@ export default function RegisterPage() {
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="flex h-11 w-full rounded-xl border border-[var(--input)] bg-[var(--secondary)]/50 px-3 py-2 text-sm text-[var(--foreground)] appearance-none cursor-pointer focus:bg-[var(--card)] focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+              className="flex h-11 w-full rounded-lg border border-input bg-surface-subtle px-4 text-[15px] font-medium text-foreground appearance-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
@@ -241,10 +241,10 @@ export default function RegisterPage() {
           </span>
         </label>
 
-        <Button type="submit" disabled={isSubmitting} className="w-full h-11 rounded-xl text-sm font-semibold shadow-lg shadow-[var(--primary)]/20 hover:shadow-[var(--primary)]/30 transition-shadow">
+        <Button type="submit" disabled={isSubmitting} className="w-full h-11 text-sm font-semibold transition-shadow">
           {isSubmitting ? (
             <span className="flex items-center gap-2">
-              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
               Inscription...
             </span>
           ) : (

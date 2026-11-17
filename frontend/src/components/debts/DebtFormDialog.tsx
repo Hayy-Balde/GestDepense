@@ -33,7 +33,7 @@ interface Props {
 }
 
 const SELECT_CLASS =
-  'flex h-10 w-full rounded-md border border-[var(--border)] bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
+  'flex h-10 w-full rounded-md border border-[var(--border)] bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]'
 
 export default function DebtFormDialog({
   open,
@@ -144,7 +144,7 @@ export default function DebtFormDialog({
                   className={cn(
                     'flex-1 px-3 py-2 text-sm font-medium rounded-lg border transition-all cursor-pointer',
                     type === t.value
-                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600'
+                      ? 'border-primary bg-primary-soft text-primary'
                       : 'border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--foreground)]'
                   )}
                 >
@@ -163,7 +163,7 @@ export default function DebtFormDialog({
                 placeholder="Jean Dupont"
               />
               {formState.errors.person_name && (
-                <p className="text-xs text-red-500 font-medium">Le nom est requis.</p>
+                <p className="text-xs text-expense font-medium">Le nom est requis.</p>
               )}
             </div>
             <div className="space-y-1.5">
@@ -188,7 +188,7 @@ export default function DebtFormDialog({
                 placeholder="500000"
               />
               {formState.errors.amount && (
-                <p className="text-xs text-red-500 font-medium">Montant invalide.</p>
+                <p className="text-xs text-expense font-medium">Montant invalide.</p>
               )}
             </div>
             <div className="space-y-1.5">
@@ -251,7 +251,7 @@ export default function DebtFormDialog({
               type="submit"
               variant="primary"
               disabled={saving}
-              className="bg-indigo-600 text-white hover:bg-indigo-700 inline-flex items-center"
+              className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex items-center"
             >
               {saving && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
               {editing ? 'Enregistrer' : 'Créer'}

@@ -6,7 +6,9 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
     <div
       ref={ref}
       className={cn(
-        'rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] shadow-[var(--shadow-card)] transition-shadow duration-300 hover:shadow-[var(--shadow-card-hover)]',
+        // « Sauge & Or » : la carte se détache par le blanc sur sable, sans
+        // bordure ni ombre (en sombre, --shadow-soft trace un liseré).
+        'rounded-2xl bg-card text-card-foreground dark:shadow-card',
         className
       )}
       {...props}
@@ -24,7 +26,7 @@ CardHeader.displayName = 'CardHeader'
 
 const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn('text-lg font-semibold leading-none tracking-tight', className)} {...props} />
+    <h3 ref={ref} className={cn('text-[19px] font-extrabold leading-tight tracking-tight', className)} {...props} />
   )
 )
 CardTitle.displayName = 'CardTitle'

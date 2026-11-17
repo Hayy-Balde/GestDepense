@@ -39,7 +39,7 @@ export default function DebtFilters({
             onClick={() => onModeChange(preset.value)}
             className={cn(
               'cursor-pointer',
-              mode === preset.value && 'bg-indigo-600 text-white hover:bg-indigo-700'
+              mode === preset.value && 'bg-primary text-primary-foreground hover:bg-primary-hover'
             )}
           >
             {preset.label}
@@ -50,7 +50,7 @@ export default function DebtFilters({
           className={cn(
             'flex items-center gap-0.5 rounded-lg border px-0.5 py-0.5',
             mode === 'month'
-              ? 'border-indigo-500 bg-indigo-500/10'
+              ? 'border-primary bg-primary-soft'
               : 'border-[var(--border)] bg-[var(--card)]'
           )}
         >
@@ -94,7 +94,7 @@ export default function DebtFilters({
         className={cn(
           'flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors cursor-pointer w-fit',
           showSettled
-            ? 'border-green-500/40 bg-green-500/10 text-green-700 dark:text-green-400'
+            ? 'border-income/40 bg-income-soft text-income '
             : 'border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
         )}
       >
@@ -102,7 +102,7 @@ export default function DebtFilters({
           className={cn(
             'flex items-center justify-center w-4 h-4 rounded border transition-colors',
             showSettled
-              ? 'bg-green-600 border-green-600 text-white'
+              ? 'bg-primary border-income text-primary-foreground'
               : 'border-[var(--border)] bg-transparent'
           )}
         >

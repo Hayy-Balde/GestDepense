@@ -12,8 +12,8 @@ interface Props {
 export default function DebtSummary({ total, remaining, repaid, activeCount, currency }: Props) {
   const items = [
     { label: 'Montant total', value: money(total, currency), tone: 'text-[var(--foreground)]' },
-    { label: 'Reste à rembourser', value: money(remaining, currency), tone: 'text-amber-600' },
-    { label: 'Remboursé', value: money(repaid, currency), tone: 'text-green-600' },
+    { label: 'Reste à rembourser', value: money(remaining, currency), tone: 'text-saving-strong' },
+    { label: 'Remboursé', value: money(repaid, currency), tone: 'text-income' },
     { label: 'Dettes actives', value: String(activeCount), tone: 'text-[var(--foreground)]' },
   ]
 

@@ -26,9 +26,9 @@ import { ConfirmDialog } from "../components/ui/confirm-dialog"
 import { useToastStore, getApiErrorMessage } from "../stores/toastStore"
 
 const strengthConfig = [
-  { label: "Faible", color: "bg-red-500", min: 0, scoreLabel: "Sécurité : Faible" },
-  { label: "Moyen", color: "bg-yellow-500", min: 2, scoreLabel: "Sécurité : Moyen" },
-  { label: "Fort", color: "bg-green-500", min: 4, scoreLabel: "Sécurité : Fort" },
+  { label: "Faible", color: "bg-expense", min: 0, scoreLabel: "Sécurité : Faible" },
+  { label: "Moyen", color: "bg-saving", min: 2, scoreLabel: "Sécurité : Moyen" },
+  { label: "Fort", color: "bg-primary", min: 4, scoreLabel: "Sécurité : Fort" },
 ]
 
 function getPasswordStrength(pw: string) {
@@ -88,8 +88,8 @@ interface FeedbackData {
 
 const feedbackColors = (type: "success" | "error") =>
   type === "success"
-    ? "bg-green-500/10 border-green-500/20 text-green-600"
-    : "bg-red-500/10 border-red-500/20 text-red-600"
+    ? "bg-income-soft border-income/40 text-income"
+    : "bg-expense-soft border-[var(--destructive-border)] text-expense"
 
 function Feedback({ feedback }: { feedback: FeedbackData | null }) {
   if (!feedback) return null
@@ -524,7 +524,7 @@ export default function SettingsPage() {
             <Feedback feedback={profileFeedback} />
             <div className="flex items-center gap-4">
               <div className="relative group shrink-0">
-                <div className="w-16 h-16 rounded-full bg-[var(--primary)] flex items-center justify-center text-white font-bold text-lg overflow-hidden">
+                <div className="w-16 h-16 rounded-full bg-[var(--primary)] flex items-center justify-center text-primary-foreground font-bold text-lg overflow-hidden">
                   {user?.avatar ? (
                     <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
                   ) : (
@@ -795,7 +795,7 @@ export default function SettingsPage() {
                         className={cn("h-full rounded-full transition-all", strength.color)}
                       />
                     </div>
-                    <p className={cn("text-[11px]", strength.score <= 1 ? "text-red-500" : strength.score <= 3 ? "text-yellow-500" : "text-green-500")}>
+                    <p className={cn("text-[11px]", strength.score <= 1 ? "text-expense" : strength.score <= 3 ? "text-saving" : "text-income")}>
                       {strength.scoreLabel}
                     </p>
                   </div>
@@ -901,19 +901,19 @@ export default function SettingsPage() {
             )}
 
             {showRecoveryCodes && recoveryCodes.length > 0 && (
-              <div className="p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20 space-y-3">
+              <div className="p-4 rounded-lg bg-saving-soft border border-saving/40 space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-yellow-600">Codes de récupération</p>
+                  <p className="text-sm font-medium text-saving-strong">Codes de récupération</p>
                   <button onClick={copyCodes} className="text-xs text-[var(--primary)] hover:underline flex items-center gap-1">
                     <Copy className="w-3 h-3" /> Copier
                   </button>
                 </div>
-                <p className="text-xs text-yellow-600/80">
+                <p className="text-xs text-saving-strong">
                   Conservez ces codes en lieu sûr. Ils vous permettent de vous connecter si vous perdez l'accès à votre application d'authentification.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   {recoveryCodes.map((code, i) => (
-                    <code key={i} className="bg-yellow-500/10 px-2 py-1 rounded text-sm font-mono text-center">{code}</code>
+                    <code key={i} className="bg-saving-soft px-2 py-1 rounded text-sm font-mono text-center">{code}</code>
                   ))}
                 </div>
               </div>
@@ -993,7 +993,7 @@ export default function SettingsPage() {
                         <button
                           onClick={() => setRevokeSessionId(session.id)}
                           disabled={revokingId === session.id}
-                          className="text-xs text-red-500 hover:text-red-400 transition-colors disabled:opacity-50"
+                          className="text-xs text-expense hover:text-expense transition-colors disabled:opacity-50"
                         >
                           {revokingId === session.id ? <Loader2 className="w-3 h-3 animate-spin" /> : "Révoquer"}
                         </button>
@@ -1012,16 +1012,16 @@ export default function SettingsPage() {
         </Card>
 
         {/* Section 8: Zone de Danger */}
-        <Card className="border-red-500/50">
+        <Card className="border-[var(--destructive-border)]">
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Trash2 className="w-5 h-5 text-red-500" />
-              <CardTitle className="text-red-500">Zone de Danger</CardTitle>
+              <Trash2 className="w-5 h-5 text-expense" />
+              <CardTitle className="text-expense">Zone de Danger</CardTitle>
             </div>
             <CardDescription>Actions irréversibles sur votre compte</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-red-500/5 border border-red-500/20">
+            <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-expense-soft border border-[var(--destructive-border)]">
               <div className="space-y-1">
                 <p className="text-sm font-medium text-[var(--foreground)]">Supprimer mon compte</p>
                 <p className="text-xs text-[var(--muted-foreground)]">
@@ -1035,7 +1035,7 @@ export default function SettingsPage() {
                   </Button>
                 </AlertDialog.Trigger>
                 <AlertDialog.Portal>
-                  <AlertDialog.Overlay className="fixed inset-0 bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out" />
+                  <AlertDialog.Overlay className="fixed inset-0 bg-[rgb(30_42_43/0.4)] backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out" />
                   <AlertDialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-[var(--card)] rounded-xl p-6 shadow-2xl border border-[var(--border)]">
                     <AlertDialog.Title className="text-lg font-semibold text-[var(--foreground)]">
                       Confirmer la suppression
@@ -1054,7 +1054,7 @@ export default function SettingsPage() {
                         autoComplete="current-password"
                       />
                       {deleteError && (
-                        <p className="text-sm text-red-500">{deleteError}</p>
+                        <p className="text-sm text-expense">{deleteError}</p>
                       )}
                     </div>
                     <div className="mt-6 flex justify-end gap-3">

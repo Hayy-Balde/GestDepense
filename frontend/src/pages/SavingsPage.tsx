@@ -9,8 +9,9 @@ import {
   ArrowDown, ArrowUp, Trash2, Edit3, ChevronDown, ChevronUp,
 } from 'lucide-react'
 import { api } from '../services/api'
-import { useAuthStore } from '../stores/authStore'
 import { cn } from '../lib/utils'
+import { useProfileCurrency } from '../hooks/useProfileCurrency'
+import { UnconvertedNote } from '../components/ui/unconverted-note'
 import type { Saving, SavingFormData } from '../types'
 import type { Account } from '../types/account'
 import {
@@ -19,7 +20,7 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
-import { Progress } from '../components/ui/progress'
+import { CoinRing } from '../components/ui/coin-ring'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { Textarea } from '../components/ui/textarea'
@@ -49,8 +50,9 @@ const FREQUENCY_LABELS: Record<string, string> = {
 }
 
 export default function SavingsPage() {
-  const { user } = useAuthStore()
-  const currency = user?.currency_code || 'GNF'
+  const { currency, sumInProfile } = useProfileCurrency()
+  // Un objectif est tenu dans la devise de son compte ; à défaut, celle du profil.
+  const savingCurrency = (s: { account?: { currency_code: string } | null }) => s.account?.currency_code || currency
 
   const [savings, setSavings] = useState<Saving[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
@@ -214,8 +216,12 @@ export default function SavingsPage() {
     })
   }
 
-  const totalSaved = savings.reduce((sum, s) => sum + Number(s.current_amount), 0)
-  const totalTargets = savings.reduce((sum, s) => sum + Number(s.target_amount), 0)
+  // Totaux convertis dans la devise du profil.
+  const savedSum = sumInProfile(savings, (s) => Number(s.current_amount), savingCurrency)
+  const targetSum = sumInProfile(savings, (s) => Number(s.target_amount), savingCurrency)
+  const totalSaved = savedSum.total
+  const totalTargets = targetSum.total
+  const unconverted = Array.from(new Set([...savedSum.unconverted, ...targetSum.unconverted]))
   const overallRate = totalTargets > 0 ? Math.round((totalSaved / totalTargets) * 100) : 0
 
   return (
@@ -223,7 +229,7 @@ export default function SavingsPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 rounded-lg bg-pink-500/10 text-pink-500">
+            <div className="p-1.5 rounded-lg bg-primary-soft text-primary">
               <PiggyBank className="w-5 h-5" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">Epargnes</h1>
@@ -239,17 +245,18 @@ export default function SavingsPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+        <div className="rounded-xl border border-saving/40 bg-saving-soft px-4 py-3 text-sm text-saving-strong">
           ⚠️ {error}
         </div>
       )}
 
+      {!loading && savings.length > 0 && <UnconvertedNote codes={unconverted} />}
       {!loading && savings.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[
-            { label: 'Total épargné', value: totalSaved, icon: PiggyBank, color: 'text-pink-500', bg: 'bg-pink-500/10' },
-            { label: 'Objectifs totaux', value: totalTargets, icon: Target, color: 'text-violet-500', bg: 'bg-violet-500/10' },
-            { label: "Taux d'épargne global", value: overallRate, icon: TrendingUp, color: 'text-emerald-500', bg: 'bg-emerald-500/10', suffix: '%' },
+            { label: 'Total épargné', value: totalSaved, icon: PiggyBank, color: 'text-primary', bg: 'bg-primary-soft' },
+            { label: 'Objectifs totaux', value: totalTargets, icon: Target, color: 'text-primary', bg: 'bg-primary-soft' },
+            { label: "Taux d'épargne global", value: overallRate, icon: TrendingUp, color: 'text-income', bg: 'bg-income-soft', suffix: '%' },
           ].map((item) => (
             <Card key={item.label}>
               <CardContent className="p-4 flex items-center justify-between">
@@ -285,8 +292,8 @@ export default function SavingsPage() {
 
       {!loading && savings.length === 0 && (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
-          <div className="p-4 rounded-full bg-pink-500/10">
-            <PiggyBank className="w-10 h-10 text-pink-500" />
+          <div className="p-4 rounded-full bg-primary-soft">
+            <PiggyBank className="w-10 h-10 text-primary" />
           </div>
           <p className="text-lg font-semibold text-[var(--foreground)]">Aucun objectif d'épargne</p>
           <p className="text-sm text-[var(--muted-foreground)]">Créez votre premier objectif pour commencer à épargner.</p>
@@ -306,17 +313,18 @@ export default function SavingsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05, duration: 0.3 }}
             >
-              <Card className="overflow-hidden" style={{ borderTop: `3px solid ${saving.color}` }}>
+              <Card className="overflow-hidden">
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="shrink-0 text-[var(--muted-foreground)]">
-                        {(() => { const Icon = resolveIcon(saving.icon); return <Icon className="w-6 h-6" /> })()}
+                      {/* La couleur choisie pour l'objectif reste visible sur son icône. */}
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-subtle" style={{ color: saving.color || undefined }}>
+                        {(() => { const Icon = resolveIcon(saving.icon); return <Icon className="w-5 h-5" aria-hidden="true" /> })()}
                       </span>
                       <div>
                         <CardTitle className="text-base">{saving.name}</CardTitle>
                         <CardDescription className="text-xs">
-                          Objectif : {fmt(saving.target_amount)} {currency}
+                          Objectif : {fmt(saving.target_amount)} {savingCurrency(saving)}
                         </CardDescription>
                       </div>
                     </div>
@@ -328,20 +336,24 @@ export default function SavingsPage() {
                 <CardContent className="space-y-3">
                   {saving.account && (
                     <div className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
-                      <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                      <TrendingUp className="w-3.5 h-3.5 text-income" />
                       <span>Compte : {saving.account.name}</span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-[var(--muted-foreground)]">épargné</span>
-                    <span className="text-lg font-bold">{fmt(saving.current_amount)} {currency}</span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Progress value={saving.progress} indicatorClassName="bg-[var(--primary)]" />
-                    <div className="flex justify-between text-xs text-[var(--muted-foreground)]">
-                      <span>{saving.progress.toFixed(1)}%</span>
-                      <span>Reste {fmt(saving.remaining)} {currency}</span>
+                  {/* Pièce dorée : plus elle se remplit, mieux c'est ; sauge une fois l'objectif atteint. */}
+                  <div className="flex items-center gap-4">
+                    <CoinRing
+                      value={saving.progress}
+                      size={72}
+                      showValue
+                      tone={saving.progress >= 100 ? 'primary' : 'saving'}
+                      className="shrink-0"
+                      label={`${saving.name} : ${saving.progress.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % de l'objectif atteint`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-muted-foreground">Épargné</p>
+                      <p className="text-lg font-extrabold tabular-nums text-saving-strong">{fmt(saving.current_amount)} <span className="text-xs text-muted-foreground">{savingCurrency(saving)}</span></p>
+                      <p className="text-xs text-muted-foreground">Reste {fmt(saving.remaining)} {savingCurrency(saving)}</p>
                     </div>
                   </div>
 
@@ -353,10 +365,10 @@ export default function SavingsPage() {
                   )}
 
                   {saving.auto_save_amount && saving.auto_save_frequency && (
-                    <div className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] bg-[var(--secondary)]/30 rounded-lg px-2.5 py-1.5">
-                      <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                    <div className="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] bg-surface-subtle rounded-lg px-2.5 py-1.5">
+                      <TrendingUp className="w-3.5 h-3.5 text-income" />
                       <span>
-                        épargne automatique : {fmt(saving.auto_save_amount)} {currency}
+                        épargne automatique : {fmt(saving.auto_save_amount)} {savingCurrency(saving)}
                         {saving.auto_save_frequency && FREQUENCY_LABELS[saving.auto_save_frequency]
                           ? ` /${FREQUENCY_LABELS[saving.auto_save_frequency]}`
                           : ` /${saving.auto_save_frequency}`}
@@ -399,13 +411,13 @@ export default function SavingsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-red-500 hover:text-red-600"
+                      className="text-expense hover:text-expense"
                       onClick={() => setConfirmDeleteId(saving.id)}
                       disabled={deletingId === saving.id}
                     >
                       {deletingId === saving.id ? (
                         <span className="inline-flex items-center">
-                          <span className="w-3.5 h-3.5 mr-1 animate-spin rounded-full border-2 border-red-500 border-t-transparent" />
+                          <span className="w-3.5 h-3.5 mr-1 animate-spin rounded-full border-2 border-expense border-t-transparent" />
                           Suppression...
                         </span>
                       ) : (
@@ -433,16 +445,16 @@ export default function SavingsPage() {
                             <div key={tx.id} className="flex items-center justify-between text-xs">
                               <div className="flex items-center gap-1.5">
                                 {tx.type === 'deposit' ? (
-                                  <ArrowDown className="w-3 h-3 text-emerald-500" />
+                                  <ArrowDown className="w-3 h-3 text-income" />
                                 ) : (
-                                  <ArrowUp className="w-3 h-3 text-red-500" />
+                                  <ArrowUp className="w-3 h-3 text-expense" />
                                 )}
                                 <span className="text-[var(--muted-foreground)]">
                                   {tx.note || (tx.type === 'deposit' ? 'Dépô' : 'Retrait')}
                                 </span>
                               </div>
-                              <span className={tx.type === 'deposit' ? 'text-emerald-500 font-medium' : 'text-red-500 font-medium'}>
-                                {tx.type === 'deposit' ? '+' : '-'}{fmt(tx.amount)} {currency}
+                              <span className={tx.type === 'deposit' ? 'text-income font-medium' : 'text-expense font-medium'}>
+                                {tx.type === 'deposit' ? '+' : '-'}{fmt(tx.amount)} {savingCurrency(saving)}
                               </span>
                             </div>
                           ))}
@@ -473,7 +485,7 @@ export default function SavingsPage() {
             <div className="space-y-2">
               <Label htmlFor="name">Nom</Label>
               <Input id="name" {...form.register('name', { required: true })} placeholder="Nom de l'objectif" />
-              {form.formState.errors.name && <p className="text-xs text-red-500">Ce champ est requis</p>}
+              {form.formState.errors.name && <p className="text-xs text-expense">Ce champ est requis</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="target_amount">Montant cible</Label>
@@ -484,7 +496,7 @@ export default function SavingsPage() {
                 {...form.register('target_amount', { required: true, min: 1, valueAsNumber: true })}
                 placeholder="Ex: 1000000"
               />
-              {form.formState.errors.target_amount && <p className="text-xs text-red-500">Montant valide requis</p>}
+              {form.formState.errors.target_amount && <p className="text-xs text-expense">Montant valide requis</p>}
               {editingSaving && (
                 <p className="text-xs text-[var(--muted-foreground)]">
                   Le montant cible ne peut plus être modifié. Utilisez Déposer / Retirer pour faire évoluer l'épargne.
@@ -496,7 +508,7 @@ export default function SavingsPage() {
               <select
                 id="account_id"
                 {...form.register('account_id', { required: true })}
-                className="flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="flex h-10 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               >
                 <option value="">-- Choisir un compte --</option>
                 {accounts.map((acc) => (
@@ -506,7 +518,7 @@ export default function SavingsPage() {
                 ))}
               </select>
               {form.formState.errors.account_id && (
-                <p className="text-xs text-red-500">Compte source requis</p>
+                <p className="text-xs text-expense">Compte source requis</p>
               )}
             </div>
             <div className="space-y-2">
@@ -566,7 +578,7 @@ export default function SavingsPage() {
         onClose={() => setDepositTarget(null)}
         onConfirm={handleDeposit}
         fmt={fmt}
-        currency={currency}
+        currency={depositTarget ? savingCurrency(depositTarget) : currency}
       />
 
       <TransactionDialog
@@ -576,7 +588,7 @@ export default function SavingsPage() {
         onClose={() => setWithdrawTarget(null)}
         onConfirm={handleWithdraw}
         fmt={fmt}
-        currency={currency}
+        currency={withdrawTarget ? savingCurrency(withdrawTarget) : currency}
       />
 
       <ConfirmDialog

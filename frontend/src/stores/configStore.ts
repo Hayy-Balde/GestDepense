@@ -63,7 +63,6 @@ export interface CategoryMapEntry {
   name: string
   icon: LucideIcon
   color: string
-  gradient: string
 }
 
 interface ConfigState {
@@ -97,7 +96,6 @@ function buildCategoryMap(
       name: cat.name,
       icon: resolveIcon(cat.icon),
       color: cat.color || fallback?.color || '#6B7280',
-      gradient: fallback?.gradient || 'from-gray-400 to-gray-600',
     }
   }
   return map

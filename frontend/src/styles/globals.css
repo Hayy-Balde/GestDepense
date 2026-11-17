@@ -1,148 +1,207 @@
 @import "tailwindcss";
 
-
 /* ============================================
-   Fin-Track — Premium Design System
+   Fin-Track — design « Sauge & Or »
+   Référence : docs/DESIGN.md
    ============================================ */
 
-@theme {
-  --color-primary-50: hsl(230, 80%, 95%);
-  --color-primary-100: hsl(230, 80%, 90%);
-  --color-primary-200: hsl(230, 80%, 80%);
-  --color-primary-300: hsl(230, 80%, 70%);
-  --color-primary-400: hsl(230, 80%, 65%);
-  --color-primary-500: hsl(230, 80%, 60%);
-  --color-primary-600: hsl(230, 80%, 50%);
-  --color-primary-700: hsl(230, 80%, 40%);
-  --color-primary-800: hsl(230, 80%, 30%);
-  --color-primary-900: hsl(230, 80%, 20%);
+/*
+ * Utilitaires Tailwind branchés sur les jetons du thème (bg-primary,
+ * text-expense, border-border…) : ils suivent automatiquement le mode sombre.
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-nav-bar: var(--nav-bar);
+  --color-nav-bar-foreground: var(--nav-bar-foreground);
+  --color-nav-bar-hover: var(--nav-bar-hover);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
-  --color-secondary-50: hsl(160, 70%, 95%);
-  --color-secondary-100: hsl(160, 70%, 85%);
-  --color-secondary-200: hsl(160, 70%, 75%);
-  --color-secondary-300: hsl(160, 70%, 65%);
-  --color-secondary-400: hsl(160, 70%, 55%);
-  --color-secondary-500: hsl(160, 70%, 50%);
-  --color-secondary-600: hsl(160, 70%, 40%);
-  --color-secondary-700: hsl(160, 70%, 30%);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
 
-  --color-accent-50: hsl(270, 70%, 95%);
-  --color-accent-100: hsl(270, 70%, 85%);
-  --color-accent-200: hsl(270, 70%, 75%);
-  --color-accent-300: hsl(270, 70%, 65%);
-  --color-accent-400: hsl(270, 70%, 60%);
-  --color-accent-500: hsl(270, 70%, 55%);
-  --color-accent-600: hsl(270, 70%, 45%);
+  --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
+  --color-expense: var(--expense);
+  --color-expense-soft: var(--expense-soft);
+  --color-saving: var(--saving);
+  --color-saving-soft: var(--saving-soft);
+  --color-saving-strong: var(--saving-strong);
 
-  --color-warning-50: hsl(35, 90%, 95%);
-  --color-warning-100: hsl(35, 90%, 85%);
-  --color-warning-400: hsl(35, 90%, 55%);
-  --color-warning-500: hsl(35, 90%, 50%);
-  --color-warning-600: hsl(35, 90%, 40%);
+  --color-coin-edge: var(--coin-edge);
+  --color-coin-face: var(--coin-face);
+  --color-coin-track: var(--coin-track);
 
-  --color-danger-50: hsl(0, 75%, 95%);
-  --color-danger-100: hsl(0, 75%, 85%);
-  --color-danger-400: hsl(0, 75%, 55%);
-  --color-danger-500: hsl(0, 75%, 50%);
-  --color-danger-600: hsl(0, 75%, 40%);
-
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-
-  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05);
-  --shadow-card-hover: 0 10px 25px -5px rgb(0 0 0 / 0.08), 0 8px 10px -6px rgb(0 0 0 / 0.04);
-  --shadow-glow: 0 0 20px rgb(99 102 241 / 0.15);
-
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
-
-  --animate-fade-in: fade-in 0.3s ease-out;
-  --animate-slide-up: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-slide-down: slide-down 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-scale-in: scale-in 0.2s ease-out;
-  --animate-shimmer: shimmer 2s linear infinite;
+  --shadow-card: var(--shadow-soft);
 }
 
+@theme {
+  --font-sans: 'Manrope', system-ui, -apple-system, sans-serif;
 
+  /* Arrondis doux : champs 14 px, cartes 20 px, grandes cartes 28 px. */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
+
+  --animate-fade-in: fade-in 0.3s ease-out;
+}
 
 /* ============================================
-   CSS Custom Properties — Theme Tokens
+   Jetons — thème clair
    ============================================ */
 
 :root {
-  --background: hsl(220, 20%, 97%);
-  --foreground: hsl(230, 25%, 10%);
-  --card: hsl(0, 0%, 100%);
-  --card-foreground: hsl(230, 25%, 10%);
-  --popover: hsl(0, 0%, 100%);
-  --popover-foreground: hsl(230, 25%, 10%);
-  --primary: hsl(230, 80%, 60%);
-  --primary-foreground: hsl(0, 0%, 100%);
-  --secondary: hsl(220, 15%, 94%);
-  --secondary-foreground: hsl(230, 25%, 15%);
-  --muted: hsl(220, 15%, 94%);
-  --muted-foreground: hsl(220, 10%, 45%);
-  --accent: hsl(270, 70%, 60%);
-  --accent-foreground: hsl(0, 0%, 100%);
-  --destructive: hsl(0, 75%, 55%);
-  --destructive-foreground: hsl(0, 0%, 100%);
-  --destructive-bg: hsl(0, 75%, 95%);
-  --destructive-border: hsl(0, 75%, 85%);
-  --success: hsl(160, 70%, 40%);
-  --success-foreground: hsl(0, 0%, 100%);
-  --success-bg: hsl(160, 70%, 95%);
-  --warning: hsl(35, 90%, 55%);
-  --warning-foreground: hsl(35, 90%, 15%);
-  --warning-bg: hsl(35, 90%, 95%);
-  --border: hsl(220, 15%, 90%);
-  --input: hsl(220, 15%, 90%);
-  --ring: hsl(230, 80%, 60%);
-  --radius: 0.625rem;
+  --background: #F6F4EF;
+  --surface-subtle: #FBFAF7;
+  --foreground: #1E2A2B;
+  --card: #FFFFFF;
+  --card-foreground: #1E2A2B;
+  --popover: #FFFFFF;
+  --popover-foreground: #1E2A2B;
 
-  /* Chart colors */
-  --chart-1: hsl(230, 80%, 60%);
-  --chart-2: hsl(160, 70%, 50%);
-  --chart-3: hsl(270, 70%, 60%);
-  --chart-4: hsl(35, 90%, 55%);
-  --chart-5: hsl(340, 75%, 55%);
-  --chart-6: hsl(190, 80%, 50%);
+  --primary: #2F6F5E;
+  --primary-hover: #24574A;
+  --primary-foreground: #FFFFFF;
+  --primary-soft: #DCEAE3;
 
-  /* Sidebar */
-  --sidebar-width: 260px;
-  --sidebar-collapsed-width: 72px;
-  --header-height: 64px;
+  --secondary: #F3EFE7;
+  --secondary-foreground: #1E2A2B;
+  --muted: #F3EFE7;
+  --muted-foreground: #5E6B6A;
+  --accent: #C9A45C;
+  --accent-foreground: #1E2A2B;
+
+  --income: #2F6F5E;
+  --income-soft: #DCEAE3;
+  --expense: #A24A28;
+  --expense-soft: #F6E2D8;
+  --saving: #8A6A28;
+  --saving-soft: #F3E7CC;
+  /* Texte sur fond doré doux : #8A6A28 n'y atteint que 4,1:1. */
+  --saving-strong: #6B5320;
+
+  /* La pièce : tranche dorée (décor uniquement, jamais pour du texte). */
+  --coin-edge: #C9A45C;
+  --coin-face: #FBF5E6;
+  --coin-track: #EFE7D6;
+
+  /* Noms historiques, conservés pour les composants existants. */
+  --destructive: #A24A28;
+  --destructive-foreground: #FFFFFF;
+  --destructive-bg: #F6E2D8;
+  --destructive-border: #E9C3B2;
+  --success: #2F6F5E;
+  --success-foreground: #FFFFFF;
+  --success-bg: #DCEAE3;
+  --warning: #8A6A28;
+  --warning-foreground: #4A3D1C;
+  --warning-bg: #F3E7CC;
+
+  --border: #E4DED3;
+  --input: #E4DED3;
+  --ring: #2F6F5E;
+  --radius: 1rem;
+
+  /* Graphiques : revenus, dépenses, épargne, puis teintes neutres. */
+  --chart-1: #2F6F5E;
+  --chart-2: #D9A08A;
+  --chart-3: #C9A45C;
+  --chart-4: #6E9C8D;
+  --chart-5: #B9C4C1;
+  --chart-6: #8A6A28;
+
+  --shadow-soft: 0 1px 2px rgb(30 42 43 / 0.04), 0 12px 32px rgb(30 42 43 / 0.05);
+  /* Barre de navigation mobile flottante (encre) — texte inactif 7,2:1 */
+  --nav-bar: #1E2A2B;
+  --nav-bar-foreground: #A9B7B3;
+  --nav-bar-hover: #F6F4EF;
+
+  --scrollbar: #D6D0C4;
+  --scrollbar-hover: #B9B1A2;
+  --shimmer-base: #F3EFE7;
+  --shimmer-highlight: #E9E3D8;
 }
 
+/* ============================================
+   Jetons — thème sombre
+   ============================================ */
+
 .dark {
-  --background: hsl(230, 25%, 8%);
-  --foreground: hsl(220, 15%, 92%);
-  --card: hsl(230, 20%, 12%);
-  --card-foreground: hsl(220, 15%, 92%);
-  --popover: hsl(230, 20%, 14%);
-  --popover-foreground: hsl(220, 15%, 92%);
-  --primary: hsl(230, 80%, 65%);
-  --primary-foreground: hsl(0, 0%, 100%);
-  --secondary: hsl(230, 15%, 18%);
-  --secondary-foreground: hsl(220, 15%, 85%);
-  --muted: hsl(230, 15%, 16%);
-  --muted-foreground: hsl(220, 10%, 55%);
-  --accent: hsl(270, 70%, 65%);
-  --accent-foreground: hsl(0, 0%, 100%);
-  --destructive: hsl(0, 75%, 50%);
-  --destructive-foreground: hsl(0, 0%, 100%);
-  --destructive-bg: hsl(0, 75%, 15%);
-  --destructive-border: hsl(0, 75%, 25%);
-  --success: hsl(160, 70%, 45%);
-  --success-foreground: hsl(0, 0%, 100%);
-  --success-bg: hsl(160, 70%, 15%);
-  --warning: hsl(35, 90%, 55%);
-  --warning-foreground: hsl(35, 90%, 10%);
-  --warning-bg: hsl(35, 90%, 15%);
-  --border: hsl(230, 15%, 20%);
-  --input: hsl(230, 15%, 20%);
-  --ring: hsl(230, 80%, 65%);
+  /* Graphite neutre : surfaces grises sans teinte, la sauge reste en accent. */
+  --background: #131313;
+  --surface-subtle: #171717;
+  --foreground: #EDEDED;
+  --card: #1C1C1C;
+  --card-foreground: #EDEDED;
+  --popover: #222222;
+  --popover-foreground: #EDEDED;
+
+  --primary: #7FAF9D;
+  --primary-hover: #93C0AF;
+  --primary-foreground: #101010;
+  --primary-soft: #24302C;
+
+  --secondary: #242424;
+  --secondary-foreground: #EDEDED;
+  --muted: #242424;
+  --muted-foreground: #A3A3A3;
+  --accent: #D9B76E;
+  --accent-foreground: #131313;
+
+  --income: #8FC0AD;
+  --income-soft: #24302C;
+  --expense: #EFA889;
+  --expense-soft: #3A2620;
+  --saving: #D9B76E;
+  --saving-soft: #2A2618;
+  --saving-strong: #D9B76E;
+
+  --coin-edge: #D9B76E;
+  --coin-face: #26231C;
+  --coin-track: #2E2E2E;
+
+  --destructive: #EFA889;
+  --destructive-foreground: #131313;
+  --destructive-bg: #3A2620;
+  --destructive-border: #5A3A2E;
+  --success: #8FC0AD;
+  --success-foreground: #131313;
+  --success-bg: #24302C;
+  --warning: #D9B76E;
+  --warning-foreground: #131313;
+  --warning-bg: #2A2618;
+
+  --border: #2A2A2A;
+  --input: #333333;
+  --ring: #93C0AF;
+
+  --chart-1: #8FC0AD;
+  --chart-2: #EFA889;
+  --chart-3: #D9B76E;
+  --chart-4: #6E8F84;
+  --chart-5: #4A4A4A;
+  --chart-6: #B8954F;
+
+  --shadow-soft: 0 0 0 1px #2A2A2A;
+  --nav-bar: #1E1E1E;
+  --nav-bar-foreground: #A3A3A3;
+  --nav-bar-hover: #EDEDED;
+
+  --scrollbar: #333333;
+  --scrollbar-hover: #474747;
+  --shimmer-base: #222222;
+  --shimmer-highlight: #2A2A2A;
 }
 
 /* ============================================
@@ -159,38 +218,14 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes slide-down {
-  from { opacity: 0; transform: translateY(-10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes scale-in {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 
-@keyframes count-up {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-
-
 /* ============================================
-   Base Styles
+   Styles de base
    ============================================ */
-/* 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-} */
-
 
 html {
   scroll-behavior: smooth;
@@ -198,12 +233,10 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
-
-
-
-
 body {
   font-family: var(--font-sans);
+  /* Chiffres de largeur fixe : les montants s'alignent en colonne. */
+  font-variant-numeric: tabular-nums;
   background-color: var(--background);
   color: var(--foreground);
   min-height: 100vh;
@@ -211,16 +244,11 @@ body {
 }
 
 ::selection {
-  background-color: hsl(230, 80%, 60% / 0.2);
-  color: hsl(230, 80%, 30%);
+  background-color: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--foreground);
 }
 
-.dark ::selection {
-  background-color: hsl(230, 80%, 65% / 0.3);
-  color: hsl(230, 80%, 90%);
-}
-
-/* Custom Scrollbar */
+/* Barre de défilement */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -231,81 +259,34 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(220, 10%, 75%);
+  background: var(--scrollbar);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(220, 10%, 60%);
+  background: var(--scrollbar-hover);
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: hsl(230, 15%, 25%);
+/* Focus clavier : anneau sauge. Dans `@layer base` pour qu'un composant
+   puisse le remplacer (outline-none + ring) sans être écrasé. */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: hsl(230, 15%, 35%);
-}
-
-/* Focus styles */
-*:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-  border-radius: 4px;
+/* Cases à cocher et boutons radio natifs : sauge au lieu du bleu du navigateur */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
 }
 
 /* ============================================
-   Utility Classes
+   Utilitaires
    ============================================ */
 
-.glass {
-  background: hsl(0 0% 100% / 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid hsl(0 0% 100% / 0.2);
-}
-
-.dark .glass {
-  background: hsl(230 20% 12% / 0.7);
-  border: 1px solid hsl(230 15% 25% / 0.3);
-}
-
-.gradient-primary {
-  background: linear-gradient(135deg, hsl(230, 80%, 60%), hsl(270, 70%, 60%));
-}
-
-.gradient-success {
-  background: linear-gradient(135deg, hsl(160, 70%, 50%), hsl(180, 70%, 45%));
-}
-
-.gradient-danger {
-  background: linear-gradient(135deg, hsl(0, 75%, 55%), hsl(340, 75%, 55%));
-}
-
-.gradient-warning {
-  background: linear-gradient(135deg, hsl(35, 90%, 55%), hsl(45, 90%, 50%));
-}
-
-.gradient-mesh {
-  background:
-    radial-gradient(at 40% 20%, hsl(230, 80%, 60% / 0.1) 0px, transparent 50%),
-    radial-gradient(at 80% 0%, hsl(270, 70%, 60% / 0.1) 0px, transparent 50%),
-    radial-gradient(at 0% 50%, hsl(160, 70%, 50% / 0.05) 0px, transparent 50%);
-}
-
-.text-gradient {
-  background: linear-gradient(135deg, hsl(230, 80%, 60%), hsl(270, 70%, 60%));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Number animation */
-.number-animate {
-  animation: count-up 0.5s ease-out;
-}
-
-/* Stagger children animations */
+/* Apparition décalée des enfants */
 .stagger-children > * {
   animation: slide-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -319,30 +300,25 @@ body {
 .stagger-children > *:nth-child(7) { animation-delay: 300ms; }
 .stagger-children > *:nth-child(8) { animation-delay: 350ms; }
 
-/* Shimmer loading effect */
+/* Chargement */
 .shimmer {
   background: linear-gradient(
     90deg,
-    hsl(220, 15%, 94%) 25%,
-    hsl(220, 15%, 90%) 50%,
-    hsl(220, 15%, 94%) 75%
+    var(--shimmer-base) 25%,
+    var(--shimmer-highlight) 50%,
+    var(--shimmer-base) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 2s linear infinite;
 }
 
-.dark .shimmer {
-  background: linear-gradient(
-    90deg,
-    hsl(230, 15%, 16%) 25%,
-    hsl(230, 15%, 20%) 50%,
-    hsl(230, 15%, 16%) 75%
-  );
-  background-size: 200% 100%;
+/* Anneau de la pièce (composant CoinRing, lot 2) */
+.coin-ring-arc {
+  transition: stroke-dasharray 600ms ease-out;
 }
 
 /* ============================================
-   Accessibility — Reduced Motion
+   Accessibilité — mouvements réduits
    ============================================ */
 
 @media (prefers-reduced-motion: reduce) {

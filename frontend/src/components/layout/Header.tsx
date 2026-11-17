@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Search, Bell, Sun, Moon, Menu, CalendarDays,
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Amount } from '@/components/ui/amount'
 import { useMonthStore } from '@/stores/monthStore'
 import { useUIStore } from '@/stores/uiStore'
 import { useQuickAddStore } from '@/stores/quickAddStore'
@@ -146,33 +147,36 @@ export function Header() {
     results.expenses.length + results.incomes.length + results.accounts.length + results.caisses.length
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 md:px-6 lg:px-8 border-b border-[var(--border)] bg-[var(--card)]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 flex items-center justify-between h-16 gap-2 px-3 sm:px-4 md:px-6 lg:px-10 border-b border-border bg-background/85 backdrop-blur-md">
       {/* Left: Mobile menu + Month selector */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
         {/* Mobile hamburger */}
         <Button
           variant="ghost"
           size="icon-sm"
           className="lg:hidden"
           onClick={() => setMobileMenuOpen(true)}
+          aria-label="Ouvrir le menu"
         >
           <Menu className="w-5 h-5" />
         </Button>
 
         {/* Month navigation */}
-        <div className="flex items-center gap-1 bg-[var(--secondary)] rounded-lg p-1">
-          <Button variant="ghost" size="icon-sm" onClick={goPrev} className="rounded-md">
+        <div className="flex items-center gap-0.5 bg-card border border-border rounded-full p-0.5">
+          <Button variant="ghost" size="icon-sm" onClick={goPrev} aria-label="Mois précédent">
             <ChevronLeft className="w-4 h-4" />
           </Button>
           <button
+            type="button"
             onClick={goToToday}
+            title="Revenir au mois en cours"
             className={cn(
-              'flex items-center gap-1.5 rounded-md font-semibold whitespace-nowrap',
-              'hover:bg-[var(--card)] transition-colors',
-              'text-xs px-2 py-1 sm:text-sm sm:px-3 sm:py-1.5',
+              'flex items-center gap-1.5 rounded-full font-bold whitespace-nowrap min-h-10',
+              'hover:bg-muted transition-colors',
+              'text-xs px-2 sm:text-sm sm:px-3',
             )}
           >
-            <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--primary)]" />
+            <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" aria-hidden="true" />
             <span className="hidden sm:inline">
               {(MONTHS[currentMonth - 1] ?? '')} {currentYear}
             </span>
@@ -180,33 +184,23 @@ export function Header() {
               {(MONTHS[currentMonth - 1] ?? '').slice(0, 3)} {currentYear}
             </span>
           </button>
-          <Button variant="ghost" size="icon-sm" onClick={goNext} className="rounded-md">
+          <Button variant="ghost" size="icon-sm" onClick={goNext} aria-label="Mois suivant">
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
       </div>
 
       {/* Right: Search + Actions */}
-      <div className="flex items-center gap-2 md:gap-3">
+      <div className="flex items-center gap-1 sm:gap-2 md:gap-3 shrink-0">
         {/* Quick add */}
         <div className="hidden sm:flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={openExpense}
-            className="rounded-lg bg-[var(--destructive)]/10 text-[var(--destructive)] hover:bg-[var(--destructive)]/15"
-          >
-            <Plus className="w-4 h-4" />
-            <span className="hidden lg:inline">Dépense</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={openIncome}
-            className="rounded-lg bg-[var(--success)]/10 text-[var(--success)] hover:bg-[var(--success)]/15"
-          >
-            <Plus className="w-4 h-4" />
+          <Button variant="secondary" size="sm" onClick={openIncome} aria-label="Nouveau revenu">
+            <Plus className="w-4 h-4" aria-hidden="true" />
             <span className="hidden lg:inline">Revenu</span>
+          </Button>
+          <Button variant="primary" size="sm" onClick={openExpense} aria-label="Nouvelle dépense">
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden lg:inline">Dépense</span>
           </Button>
         </div>
         {/* Compact add (mobile) */}
@@ -215,15 +209,16 @@ export function Header() {
           size="icon-sm"
           onClick={openExpense}
           title="Ajouter une dépense"
-          className="rounded-lg sm:hidden bg-[var(--destructive)]/10 text-[var(--destructive)]"
+          aria-label="Ajouter une dépense"
+          className="sm:hidden bg-primary text-primary-foreground hover:bg-primary-hover"
         >
-          <TrendingDown className="w-4 h-4" />
+          <Plus className="w-4 h-4" />
         </Button>
 
         {/* Search (hidden on small screens) */}
         <div className="hidden md:block relative" ref={searchRef}>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted-foreground)]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -234,7 +229,8 @@ export function Header() {
                 if (e.key === 'Escape') setSearchOpen(false)
               }}
               placeholder="Rechercher..."
-              className="pl-9 pr-8 w-56 h-9 bg-[var(--secondary)] border-none"
+              aria-label="Rechercher une opération, un compte ou une caisse"
+              className="pl-9 pr-8 w-60 h-10 rounded-full bg-card"
             />
             {query && (
               <button
@@ -242,7 +238,7 @@ export function Header() {
                   setQuery('')
                   setSearchOpen(false)
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label="Effacer la recherche"
               >
                 <X className="w-3.5 h-3.5" />
@@ -252,14 +248,14 @@ export function Header() {
 
           {/* Résultats */}
           {searchOpen && (
-            <div className="absolute right-0 top-11 w-80 rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-2xl overflow-hidden">
+            <div className="absolute right-0 top-11 w-80 rounded-2xl border border-border bg-card shadow-[var(--shadow-soft)] overflow-hidden">
               {searchLoading ? (
-                <div className="flex items-center gap-2 p-4 text-sm text-[var(--muted-foreground)]">
-                  <span className="w-4 h-4 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
+                <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+                  <span className="w-4 h-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                   Recherche en cours...
                 </div>
               ) : resultCount === 0 ? (
-                <div className="flex flex-col items-center gap-2 p-6 text-sm text-[var(--muted-foreground)]">
+                <div className="flex flex-col items-center gap-2 p-6 text-sm text-muted-foreground">
                   <Search className="w-5 h-5" />
                   Aucun résultat pour « {query} »
                 </div>
@@ -272,16 +268,14 @@ export function Header() {
                     <button
                       key={'e' + e.id}
                       onClick={() => goTo('/depenses')}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-[var(--secondary)]/50 transition-colors"
+                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-muted transition-colors"
                     >
-                      <TrendingDown className="w-4 h-4 text-red-500 shrink-0" />
+                      <TrendingDown className="w-4 h-4 text-expense shrink-0" aria-hidden="true" />
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm text-[var(--foreground)] truncate">{e.title}</span>
-                        <span className="block text-xs text-[var(--muted-foreground)]">{e.date}</span>
+                        <span className="block text-sm text-foreground truncate">{e.title}</span>
+                        <span className="block text-xs text-muted-foreground">{e.date}</span>
                       </span>
-                      <span className="text-sm font-semibold text-red-500 shrink-0">
-                        -{Number(e.amount).toLocaleString('fr-FR')} {e.currency_code}
-                      </span>
+                      <Amount value={-Number(e.amount)} currency={e.currency_code} className="text-sm shrink-0" />
                     </button>
                   ))}
 
@@ -290,16 +284,14 @@ export function Header() {
                     <button
                       key={'i' + i.id}
                       onClick={() => goTo('/revenus')}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-[var(--secondary)]/50 transition-colors"
+                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-muted transition-colors"
                     >
-                      <TrendingUp className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <TrendingUp className="w-4 h-4 text-income shrink-0" aria-hidden="true" />
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm text-[var(--foreground)] truncate">{i.title}</span>
-                        <span className="block text-xs text-[var(--muted-foreground)]">{i.date}</span>
+                        <span className="block text-sm text-foreground truncate">{i.title}</span>
+                        <span className="block text-xs text-muted-foreground">{i.date}</span>
                       </span>
-                      <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-                        +{Number(i.amount).toLocaleString('fr-FR')} {i.currency_code}
-                      </span>
+                      <Amount value={Number(i.amount)} currency={i.currency_code} className="text-sm shrink-0" />
                     </button>
                   ))}
 
@@ -308,16 +300,14 @@ export function Header() {
                     <button
                       key={'a' + a.id}
                       onClick={() => goTo('/comptes')}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-[var(--secondary)]/50 transition-colors"
+                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-muted transition-colors"
                     >
-                      <Wallet className="w-4 h-4 text-blue-500 shrink-0" />
+                      <Wallet className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm text-[var(--foreground)] truncate">{a.name}</span>
-                        <span className="block text-xs text-[var(--muted-foreground)] capitalize">{a.type}</span>
+                        <span className="block text-sm text-foreground truncate">{a.name}</span>
+                        <span className="block text-xs text-muted-foreground capitalize">{a.type}</span>
                       </span>
-                      <span className="text-sm font-semibold text-[var(--foreground)] shrink-0">
-                        {Number(a.balance).toLocaleString('fr-FR')} {a.currency_code}
-                      </span>
+                      <Amount value={Number(a.balance)} currency={a.currency_code} kind="neutral" signed={false} className="text-sm shrink-0" />
                     </button>
                   ))}
 
@@ -326,16 +316,16 @@ export function Header() {
                     <button
                       key={'c' + c.id}
                       onClick={() => goTo('/caisses')}
-                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-[var(--secondary)]/50 transition-colors"
+                      className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-muted transition-colors"
                     >
-                      <PiggyBank className="w-4 h-4 text-[var(--warning)] shrink-0" />
+                      <PiggyBank className="w-4 h-4 text-saving shrink-0" aria-hidden="true" />
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm text-[var(--foreground)] truncate">{c.name}</span>
-                        <span className="block text-xs text-[var(--muted-foreground)]">
+                        <span className="block text-sm text-foreground truncate">{c.name}</span>
+                        <span className="block text-xs text-muted-foreground">
                           {c.status === 'active' ? 'Active' : 'Clôturée'}
                         </span>
                       </span>
-                      <span className="text-sm font-semibold text-[var(--foreground)] shrink-0">
+                      <span className="text-sm font-semibold text-foreground shrink-0">
                         {Number(c.remaining).toLocaleString('fr-FR')}
                       </span>
                     </button>
@@ -360,7 +350,8 @@ export function Header() {
               // ignore
             }
           }}
-          className="rounded-lg"
+          aria-label={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}
+          title={isDark ? 'Mode clair' : 'Mode sombre'}
         >
           {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </Button>
@@ -370,7 +361,7 @@ export function Header() {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="relative rounded-lg"
+            className="relative"
             onClick={() => setNotifOpen((o) => !o)}
             aria-label="Notifications"
           >
@@ -383,11 +374,11 @@ export function Header() {
           </Button>
 
           {notifOpen && (
-            <div className="absolute right-0 top-11 w-80 rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-2xl overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
-                <p className="text-sm font-bold text-[var(--foreground)]">Notifications</p>
+            <div className="absolute right-0 top-11 w-80 rounded-2xl border border-border bg-card shadow-[var(--shadow-soft)] overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+                <p className="text-sm font-bold text-foreground">Notifications</p>
                 {unreadCount > 0 && (
-                  <Button variant="ghost" size="sm" onClick={markAllRead} className="h-7 text-xs rounded-lg">
+                  <Button variant="ghost" size="sm" onClick={markAllRead} className="h-8 text-xs">
                     <Check className="w-3.5 h-3.5 mr-1" />
                     Tout lire
                   </Button>
@@ -396,12 +387,12 @@ export function Header() {
 
               <div className="max-h-96 overflow-y-auto">
                 {notifLoading && notifs.length === 0 ? (
-                  <div className="flex items-center gap-2 p-4 text-sm text-[var(--muted-foreground)]">
-                    <span className="w-4 h-4 animate-spin rounded-full border-2 border-[var(--primary)] border-t-transparent" />
+                  <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+                    <span className="w-4 h-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                     Chargement...
                   </div>
                 ) : notifs.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 p-6 text-sm text-[var(--muted-foreground)]">
+                  <div className="flex flex-col items-center gap-2 p-6 text-sm text-muted-foreground">
                     <Inbox className="w-5 h-5" />
                     Aucune notification
                   </div>
@@ -414,24 +405,24 @@ export function Header() {
                         onClick={() => markAsRead(n)}
                         disabled={markingId === n.id}
                         className={cn(
-                          'w-full flex items-start gap-3 px-4 py-3 text-left border-b border-[var(--border)] last:border-0 hover:bg-[var(--secondary)]/50 transition-colors',
+                          'w-full flex items-start gap-3 px-4 py-3 text-left border-b border-border last:border-0 hover:bg-muted transition-colors',
                           !unread && 'opacity-60',
                         )}
                       >
                         <div
                           className={cn(
                             'p-1.5 rounded-lg shrink-0',
-                            unread ? 'bg-[var(--primary)]/10 text-[var(--primary)]' : 'bg-[var(--muted)] text-[var(--muted-foreground)]',
+                            unread ? 'bg-primary-soft text-primary-hover' : 'bg-muted text-muted-foreground',
                           )}
                         >
                           <AlertTriangle className="w-4 h-4" />
                         </div>
                         <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-medium text-[var(--foreground)]">{notifTitle(n)}</span>
-                          <span className="block text-xs text-[var(--muted-foreground)] mt-0.5">{notifMessage(n)}</span>
-                          <span className="block text-[11px] text-[var(--muted-foreground)]/80 mt-1">{timeAgo(n.created_at)}</span>
+                          <span className="block text-sm font-medium text-foreground">{notifTitle(n)}</span>
+                          <span className="block text-xs text-muted-foreground mt-0.5">{notifMessage(n)}</span>
+                          <span className="block text-[11px] text-muted-foreground/80 mt-1">{timeAgo(n.created_at)}</span>
                         </span>
-                        {unread && <span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0 mt-1.5" />}
+                        {unread && <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5" />}
                       </button>
                     )
                   })
@@ -447,7 +438,7 @@ export function Header() {
 
 function SectionTitle({ label }: { label: string }) {
   return (
-    <p className="px-3 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)] bg-[var(--secondary)]/30">
+    <p className="px-3 pt-2.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/60">
       {label}
     </p>
   )

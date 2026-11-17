@@ -153,15 +153,15 @@ export default function ExpenseList() {
       {[...Array(5)].map((_, i) => (
         <div key={i} className="flex items-center justify-between p-4 rounded-xl border border-[var(--border)] bg-[var(--card)]/50 shimmer">
           <div className="flex items-center space-x-4">
-            <div className="w-10 h-10 rounded-lg bg-gray-200 dark:bg-zinc-800" />
+            <div className="w-10 h-10 rounded-lg bg-muted" />
             <div className="space-y-2">
-              <div className="w-32 h-4 rounded bg-gray-200 dark:bg-zinc-800" />
-              <div className="w-20 h-3 rounded bg-gray-200 dark:bg-zinc-800" />
+              <div className="w-32 h-4 rounded bg-muted" />
+              <div className="w-20 h-3 rounded bg-muted" />
             </div>
           </div>
           <div className="flex items-center space-x-6">
-            <div className="w-24 h-6 rounded-full bg-gray-200 dark:bg-zinc-800" />
-            <div className="w-16 h-4 rounded bg-gray-200 dark:bg-zinc-800" />
+            <div className="w-24 h-6 rounded-full bg-muted" />
+            <div className="w-16 h-4 rounded bg-muted" />
           </div>
         </div>
       ))}
@@ -224,7 +224,7 @@ export default function ExpenseList() {
           {(selectedCategory || selectedAccount || searchQuery) && (
             <button
               onClick={handleClearFilters}
-              className="flex items-center space-x-1.5 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors cursor-pointer"
+              className="flex items-center space-x-1.5 px-3 py-2 text-xs font-semibold text-expense hover:bg-expense-soft rounded-lg transition-colors cursor-pointer"
             >
               <FilterX className="w-3.5 h-3.5" />
               <span>Réinitialiser</span>
@@ -253,7 +253,7 @@ export default function ExpenseList() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
                   {filteredExpenses.map((expense) => {
-                    const categoryColor = expense.category?.color || '#6366f1'
+                    const categoryColor = expense.category?.color || '#2F6F5E'
                     return (
                       <tr 
                         key={expense.id} 
@@ -262,7 +262,7 @@ export default function ExpenseList() {
                         {/* Title & Description & Date */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center space-x-3.5">
-                            <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-red-500/10 text-red-500 shrink-0">
+                            <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-expense-soft text-expense shrink-0">
                               <TrendingDown className="w-4 h-4" />
                             </div>
                             <div>
@@ -312,7 +312,7 @@ export default function ExpenseList() {
                         </td>
 
                         {/* Currency Formatting (Right-Aligned, Bold Red) */}
-                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-red-500 dark:text-red-400">
+                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-expense">
                           -{Number(expense.amount).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} {expense.currency_code}
                         </td>
 
@@ -321,11 +321,11 @@ export default function ExpenseList() {
                           <button
                             onClick={() => setConfirmDeleteId(expense.id)}
                             disabled={deletingId === expense.id}
-                            className="text-[var(--muted-foreground)] hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 cursor-pointer inline-flex items-center justify-center"
+                            className="text-[var(--muted-foreground)] hover:text-expense p-1.5 rounded-lg hover:bg-expense-soft transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 cursor-pointer inline-flex items-center justify-center"
                             title="Supprimer la dépense"
                           >
                             {deletingId === expense.id ? (
-                              <Loader2 className="w-4 h-4 animate-spin text-red-500" />
+                              <Loader2 className="w-4 h-4 animate-spin text-expense" />
                             ) : (
                               <Trash2 className="w-4 h-4" />
                             )}

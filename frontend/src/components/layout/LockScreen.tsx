@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Lock, KeyRound, Loader2, LogOut } from "lucide-react";
+import { KeyRound, Loader2, LogOut } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { authService } from "@/services/auth";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { CoinMark } from "../ui/coin-ring";
 
 const IDLE_LOCK_MS = 5 * 60 * 1000;
 const IDLE_LOGOUT_MS = 20 * 60 * 1000;
@@ -111,38 +112,39 @@ export function LockScreen() {
   if (!locked) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--background)]/95 backdrop-blur-sm">
-      <div className="w-full max-w-sm mx-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="lock-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-background">
+      <div className="w-full max-w-sm mx-4 rounded-[28px] bg-card p-8 shadow-[var(--shadow-soft)]">
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="p-4 rounded-full bg-[var(--primary)]/10 mb-4">
-            <Lock className="w-8 h-8 text-[var(--primary)]" />
-          </div>
-          <h2 className="text-xl font-bold text-[var(--foreground)]">Session verrouillée</h2>
-          <p className="text-sm text-[var(--muted-foreground)] mt-1">
+          <CoinMark size={64} className="mb-4" />
+          <h2 id="lock-title" className="text-[22px] font-extrabold text-foreground">Session verrouillée</h2>
+          <p className="text-sm text-muted-foreground mt-1">
             Entrez votre mot de passe pour continuer.
           </p>
         </div>
 
         <form onSubmit={handleUnlock} className="space-y-3">
           <div className="relative">
-            <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--muted-foreground)]" />
+            <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Mot de passe"
+              aria-label="Mot de passe"
+              aria-invalid={error ? true : undefined}
+              autoComplete="current-password"
               autoFocus
               className="pl-9"
             />
           </div>
 
           {error && (
-            <p className="text-sm text-[var(--destructive)]">{error}</p>
+            <p role="alert" className="text-sm font-semibold text-[var(--destructive)]">{error}</p>
           )}
 
           <Button type="submit" disabled={submitting} className="w-full">
             {submitting ? (
-              <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : null}
             Déverrouiller
           </Button>
@@ -150,7 +152,7 @@ export function LockScreen() {
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+            className="w-full flex items-center justify-center gap-2 min-h-11 rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <LogOut className="w-4 h-4" />
             Se déconnecter

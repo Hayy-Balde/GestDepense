@@ -9,36 +9,36 @@ function getErrorContent(status?: number) {
         icon: ShieldAlert,
         title: 'Session expirée',
         message: 'Votre session a expiré ou vous n\'êtes pas autorisé à accéder à cette page. Connectez-vous à nouveau pour continuer.',
-        color: 'text-amber-500',
-        bg: 'bg-amber-500/10',
-        ring: 'group-hover:border-amber-400/60',
+        color: 'text-saving',
+        bg: 'bg-saving-soft',
+        ring: 'group-hover:border-saving/40',
       };
     case 403:
       return {
         icon: ShieldAlert,
         title: 'Accès refusé',
         message: 'Vous n\'avez pas les permissions nécessaires pour accéder à cette page.',
-        color: 'text-red-500',
-        bg: 'bg-red-500/10',
-        ring: 'group-hover:border-red-400/60',
+        color: 'text-expense',
+        bg: 'bg-expense-soft',
+        ring: 'group-hover:border-[var(--destructive-border)]',
       };
     case 404:
       return {
         icon: Bug,
         title: 'Page introuvable',
         message: 'La page que vous cherchez a été déplacée ou n\'existe plus. Vérifiez l\'URL ou revenez à l\'accueil.',
-        color: 'text-sky-500',
-        bg: 'bg-sky-500/10',
-        ring: 'group-hover:border-sky-400/60',
+        color: 'text-primary',
+        bg: 'bg-primary-soft',
+        ring: 'group-hover:border-primary/40',
       };
     default:
       return {
         icon: AlertTriangle,
         title: 'Une erreur est survenue',
         message: 'Un problème inattendu est survenu. Veuillez réessayer dans un instant ou revenir à l\'accueil.',
-        color: 'text-indigo-500',
-        bg: 'bg-indigo-500/10',
-        ring: 'group-hover:border-indigo-400/60',
+        color: 'text-primary',
+        bg: 'bg-primary-soft',
+        ring: 'group-hover:border-primary/40',
       };
   }
 }
@@ -90,7 +90,7 @@ export default function ErrorPage() {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="group inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-lg shadow-indigo-600/20 transition-all hover:bg-indigo-700 hover:shadow-indigo-600/30"
+            className="group inline-flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3 rounded-full bg-primary text-primary-foreground text-sm font-semibold transition-all hover:bg-primary-hover"
           >
             <RefreshCw className="w-4 h-4 group-hover:rotate-180 transition-transform duration-300" />
             Réessayer

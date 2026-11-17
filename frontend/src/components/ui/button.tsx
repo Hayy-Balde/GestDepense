@@ -1,31 +1,45 @@
 import React from "react";
+import { cn } from "@/lib/utils";
 
-export function Button({ 
-  children, variant = "primary", size = "default", className = "", ...props 
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { 
-  variant?: "primary" | "secondary" | "danger" | "ghost"
-  size?: "default" | "sm" | "lg" | "icon" | "icon-sm"
+type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+type ButtonSize = "default" | "sm" | "lg" | "icon" | "icon-sm";
+
+/*
+ * Bouton « Sauge & Or » (docs/DESIGN.md § 6.1) : pilule, une seule couleur
+ * d'action (sauge), hauteur ≥ 44 px pour les cibles tactiles.
+ * `cn` fusionne les classes : un `className` passé par l'appelant (h-9, px-2…)
+ * remplace proprement la valeur par défaut au lieu de s'y ajouter.
+ */
+const baseStyle =
+  "inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap cursor-pointer " +
+  "transition-colors duration-150 " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] " +
+  "disabled:opacity-50 disabled:pointer-events-none";
+
+const variants: Record<ButtonVariant, string> = {
+  primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
+  secondary: "bg-card text-foreground border border-border hover:bg-muted",
+  danger: "bg-expense text-[var(--destructive-foreground)] hover:opacity-90",
+  ghost: "bg-transparent text-foreground hover:bg-muted",
+};
+
+const sizes: Record<ButtonSize, string> = {
+  default: "h-11 px-5 text-[15px]",
+  sm: "h-10 px-4 text-sm",
+  lg: "h-12 px-6 text-base",
+  icon: "h-11 w-11 p-0",
+  "icon-sm": "h-10 w-10 p-0",
+};
+
+export function Button({
+  children, variant = "primary", size = "default", className = "", ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant
+  size?: ButtonSize
 }) {
-  
-  const baseStyle = "inline-flex items-center justify-center rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
-  
-  const variants = {
-    primary: "bg-indigo-600 text-white hover:bg-indigo-700",
-    secondary: "bg-gray-100 text-gray-900 hover:bg-gray-200",
-    danger: "bg-red-600 text-white hover:bg-red-700",
-    ghost: "bg-transparent hover:bg-gray-100 text-gray-700",
-  };
-
-  const sizes = {
-    default: "px-4 py-2 text-sm",
-    sm: "px-3 py-1.5 text-xs",
-    lg: "px-6 py-3 text-base",
-    icon: "h-9 w-9 p-0",
-    "icon-sm": "h-8 w-8 p-0",
-  };
-
+  // Pas de `type` imposé : des formulaires s'appuient sur le `submit` natif.
   return (
-    <button className={`${baseStyle} ${sizes[size]} ${variants[variant]} ${className}`} {...props}>
+    <button className={cn(baseStyle, sizes[size], variants[variant], className)} {...props}>
       {children}
     </button>
   );

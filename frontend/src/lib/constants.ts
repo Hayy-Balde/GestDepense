@@ -77,29 +77,28 @@ export interface CategoryConfig {
   name: string
   icon: LucideIcon
   color: string
-  gradient: string
 }
 
 export const EXPENSE_CATEGORIES: Record<string, CategoryConfig> = {
-  alimentation: { name: 'Alimentation', icon: Utensils, color: '#F97316', gradient: 'from-orange-400 to-orange-600' },
-  transport: { name: 'Transport', icon: Car, color: '#3B82F6', gradient: 'from-blue-400 to-blue-600' },
-  logement: { name: 'Logement', icon: Home, color: '#8B5CF6', gradient: 'from-violet-400 to-violet-600' },
-  sante: { name: 'Santé', icon: Heart, color: '#EF4444', gradient: 'from-red-400 to-red-600' },
-  education: { name: 'Éducation', icon: GraduationCap, color: '#06B6D4', gradient: 'from-cyan-400 to-cyan-600' },
-  loisirs: { name: 'Loisirs', icon: Gamepad2, color: '#EC4899', gradient: 'from-pink-400 to-pink-600' },
-  shopping: { name: 'Shopping', icon: ShoppingBag, color: '#A855F7', gradient: 'from-purple-400 to-purple-600' },
-  factures: { name: 'Factures', icon: Receipt, color: '#F59E0B', gradient: 'from-amber-400 to-amber-600' },
-  famille: { name: 'Famille', icon: Users, color: '#10B981', gradient: 'from-emerald-400 to-emerald-600' },
-  autre: { name: 'Autre', icon: MoreHorizontal, color: '#6B7280', gradient: 'from-gray-400 to-gray-600' },
+  alimentation: { name: 'Alimentation', icon: Utensils, color: '#F97316' },
+  transport: { name: 'Transport', icon: Car, color: '#3B82F6' },
+  logement: { name: 'Logement', icon: Home, color: '#8B5CF6' },
+  sante: { name: 'Santé', icon: Heart, color: '#EF4444' },
+  education: { name: 'Éducation', icon: GraduationCap, color: '#06B6D4' },
+  loisirs: { name: 'Loisirs', icon: Gamepad2, color: '#EC4899' },
+  shopping: { name: 'Shopping', icon: ShoppingBag, color: '#A855F7' },
+  factures: { name: 'Factures', icon: Receipt, color: '#F59E0B' },
+  famille: { name: 'Famille', icon: Users, color: '#10B981' },
+  autre: { name: 'Autre', icon: MoreHorizontal, color: '#6B7280' },
 }
 
 export const INCOME_CATEGORIES: Record<string, CategoryConfig> = {
-  salaire: { name: 'Salaire', icon: Briefcase, color: '#16A34A', gradient: 'from-green-500 to-green-700' },
-  business: { name: 'Business', icon: Building2, color: '#4F46E5', gradient: 'from-indigo-400 to-indigo-600' },
-  freelance: { name: 'Freelance', icon: Laptop, color: '#0EA5E9', gradient: 'from-sky-400 to-sky-600' },
-  investissement: { name: 'Investissement', icon: TrendingUp, color: '#8B5CF6', gradient: 'from-violet-400 to-violet-600' },
-  cadeau: { name: 'Cadeau', icon: Gift, color: '#EC4899', gradient: 'from-pink-400 to-pink-600' },
-  autre: { name: 'Autre', icon: MoreHorizontal, color: '#6B7280', gradient: 'from-gray-400 to-gray-600' },
+  salaire: { name: 'Salaire', icon: Briefcase, color: '#16A34A' },
+  business: { name: 'Business', icon: Building2, color: '#4F46E5' },
+  freelance: { name: 'Freelance', icon: Laptop, color: '#0EA5E9' },
+  investissement: { name: 'Investissement', icon: TrendingUp, color: '#8B5CF6' },
+  cadeau: { name: 'Cadeau', icon: Gift, color: '#EC4899' },
+  autre: { name: 'Autre', icon: MoreHorizontal, color: '#6B7280' },
 }
 
 /* ============================================
@@ -146,19 +145,6 @@ export const DEBT_TYPES = [
 /* ============================================
    Chart Colors
    ============================================ */
-
-export const CHART_COLORS = [
-  'hsl(230, 80%, 60%)',
-  'hsl(160, 70%, 50%)',
-  'hsl(270, 70%, 60%)',
-  'hsl(35, 90%, 55%)',
-  'hsl(340, 75%, 55%)',
-  'hsl(190, 80%, 50%)',
-  'hsl(130, 60%, 45%)',
-  'hsl(15, 85%, 55%)',
-  'hsl(300, 65%, 55%)',
-  'hsl(60, 75%, 45%)',
-]
 
 /* ============================================
    Navigation Items
