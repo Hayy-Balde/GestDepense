@@ -77,6 +77,7 @@ export function Header() {
   // Recherche debouncée
   useEffect(() => {
     if (query.trim().length < 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- vidage immédiat sous le seuil de recherche
       setResults(EMPTY_RESULTS)
       setSearchOpen(false)
       return
@@ -109,6 +110,7 @@ export function Header() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture du panneau
     if (notifOpen && notifs.length === 0) loadNotifications()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement à l'ouverture
   }, [notifOpen])

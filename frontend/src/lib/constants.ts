@@ -1,11 +1,5 @@
 import {
-  Banknote,
   Building2,
-  Smartphone,
-  Wallet,
-  Bitcoin,
-  PiggyBank,
-  CreditCard,
   Utensils,
   Car,
   Home,

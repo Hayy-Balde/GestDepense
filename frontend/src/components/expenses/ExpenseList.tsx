@@ -95,7 +95,6 @@ export default function ExpenseList() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset page when month changes
     setCurrentPage(1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch on month change
   }, [currentMonth, currentYear])
 
   useEffect(() => {

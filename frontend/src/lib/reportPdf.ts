@@ -214,7 +214,7 @@ export function generateReportPdf({ report, userName, currency }: PdfReportOptio
         }
       }
     },
-    didDrawPage: (data) => {
+    didDrawPage: () => {
       // Note de bas de page
       const pageCount = doc.getNumberOfPages()
       for (let p = 1; p <= pageCount; p += 1) {

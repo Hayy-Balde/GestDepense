@@ -271,6 +271,16 @@ export default function AccountsPage() {
                           <p className="text-xs text-[var(--muted-foreground)]">{typeInfo?.label || account.type}</p>
                         </div>
                       </div>
+                    </div>
+                    <div className="mt-4 flex items-end justify-between">
+                      <p className="text-xl font-bold" style={{ color: account.color }}>
+                        {fmt(account.balance)} {account.currency_code}
+                      </p>
+                      <Badge variant={account.is_active ? "success" : "secondary"}>
+                        {account.is_active ? "Actif" : "Inactif"}
+                      </Badge>
+                    </div>
+                    <div className="flex items-end justify-end mt-2">
                       <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
                           title="Apport"
@@ -308,14 +318,6 @@ export default function AccountsPage() {
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    </div>
-                    <div className="mt-4 flex items-end justify-between">
-                      <p className="text-xl font-bold" style={{ color: account.color }}>
-                        {fmt(account.balance)} {account.currency_code}
-                      </p>
-                      <Badge variant={account.is_active ? "success" : "secondary"}>
-                        {account.is_active ? "Actif" : "Inactif"}
-                      </Badge>
                     </div>
                   </CardContent>
                 </Card>

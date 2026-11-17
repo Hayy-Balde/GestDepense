@@ -1,6 +1,6 @@
 # Fin-Track — SaaS Premium de Gestion Financière
 
-Fin-Track est une application web fullstack de gestion financière personnelle, développée avec **Laravel 12** (API Backend) et **React 19** (Frontend).
+Fin-Track est une application web fullstack de gestion financière personnelle, développée avec **Laravel 13** (API Backend) et **React 19** (Frontend).
 
 ---
 
@@ -49,9 +49,15 @@ Assurez-vous d'avoir installé sur votre machine :
    DB_PASSWORD=votre_mot_de_passe
    ```
 
-5. **Exécuter les Migrations :**
+5. **Exécuter les Migrations et les données de référence :**
    ```bash
    php artisan migrate
+   php artisan db:seed   # devises, catégories système, taux de change indicatifs
+   ```
+
+6. **Récupérer les taux de change du jour** (remplace les taux indicatifs) :
+   ```bash
+   php artisan exchange-rates:refresh
    ```
 
 L'API Backend sera accessible sur : **http://localhost:12000**
@@ -111,6 +117,53 @@ cd frontend && npm run build
 
 ---
 
+## 🚢 Déploiement local (Apache + PHP-FPM)
+
+Le déploiement local sert deux sous-domaines depuis
+`/Users/admin/Sites/fin-track` :
+
+| URL | Contenu |
+|---|---|
+| <http://fintrack.test> | SPA React (`frontend/`) |
+| <http://api.fintrack.test/api/v1> | API Laravel (`backend/public`) |
+
+```bash
+make deploy    # build frontend + copie backend + migrations
+```
+
+Prérequis Apache :
+
+- `/etc/hosts` contient les deux domaines en IPv4 **et** IPv6 ;
+- `deploy/httpd-fintrack.conf` est inclus dans `/usr/local/etc/httpd/httpd.conf` ;
+- PHP passe par **PHP-FPM** (`brew services start php@8.4`), et non par mod_php.
+  La configuration globale doit contenir :
+  ```apache
+  <FilesMatch \.php$>
+      SetHandler "proxy:fcgi://127.0.0.1:9000"
+  </FilesMatch>
+  ```
+  et laisser `#LoadModule php_module ...` commenté : sur macOS, mod_php
+  déclenche `objc_initializeAfterForkError` (segfault) dès qu'une requête
+  touche PostgreSQL ;
+- recharger Apache : `sudo /usr/local/opt/httpd/bin/apachectl graceful`.
+
+> `httpd` tourne comme **LaunchDaemon système**
+> (`/Library/LaunchDaemons/sh.brew.httpd.plist`) car il doit lier le port 80.
+> Ne pas lancer `brew services start httpd` : cela crée en plus un LaunchAgent
+> utilisateur qui échoue (`error 1`, port déjà occupé). Pour redémarrer :
+> `sudo launchctl kickstart -k system/sh.brew.httpd`.
+
+Symptôme « l'API renvoie le code source de `index.php` » : PHP n'est plus
+interprété (mod_php déchargé et aucun handler FPM). Vérifier :
+
+```bash
+/usr/local/opt/httpd/bin/httpd -M | grep -E 'php|fcgi'
+brew services list | grep php
+curl -i http://api.fintrack.test/api/v1
+```
+
+---
+
 ## 📬 Mailpit (emails en local)
 
 Mailpit capture les emails envoyés par le backend sans les expédier à de vrais
@@ -155,3 +208,60 @@ Les agents sont chargés dans la session de l'utilisateur courant et redémarren
 automatiquement. Voir `deploy/launchd/README.md` pour les commandes rapides et
 `docs/LAUNCHD.md` pour la documentation détaillée (architecture, prérequis,
 vérifications, logs, dépannage, sécurité et désinstallation).
+
+---
+
+## 💱 Taux de change
+
+Aucune conversion n'est faite sans taux : une opération entre deux devises sans
+taux enregistré est refusée (`422`), plutôt que de supposer une parité 1:1.
+
+- `php artisan db:seed` installe des taux **indicatifs** pour les paires
+  absentes (XOF est arrimé à l'euro, les autres valeurs sont approximatives).
+- Le job `RefreshExchangeRates` tourne chaque jour à 05:30 (planificateur) et
+  enregistre toutes les paires croisées entre devises connues.
+- Fournisseur configurable : `EXCHANGE_RATES_URL` (format open.er-api.com) et
+  `EXCHANGE_RATES_BASE` (devise pivot, `EUR` par défaut). En cas d'échec du
+  fournisseur, les derniers taux restent en place.
+
+---
+
+## 🖼 Avatars
+
+`AVATAR_DISK=public` en local (fichiers servis via `php artisan storage:link`),
+`AVATAR_DISK=s3` en production avec les variables `AWS_*`. Le remplacement d'un
+avatar supprime l'ancien fichier ; un avatar Google (URL externe) n'est jamais
+supprimé.
+
+---
+
+## ✅ Qualité & tests
+
+| Commande | Rôle |
+|---|---|
+| `cd backend && php artisan test` | Suite principale (SQLite en mémoire) |
+| `cd backend && vendor/bin/phpunit -c phpunit.pgsql.xml` | Tests de concurrence sur PostgreSQL (base `gestdepense_test`) |
+| `cd backend && vendor/bin/pint` | Formatage PHP |
+| `cd backend && vendor/bin/phpstan analyse` | Analyse statique (Larastan niveau 5) |
+| `cd frontend && npm run lint && npm test` | Lint et tests frontend |
+
+Les erreurs Larastan antérieures sont gelées dans
+`backend/phpstan-baseline.neon` : tout nouveau code doit passer sans erreur.
+Pour réduire la dette, corriger des entrées puis régénérer la baseline
+(`vendor/bin/phpstan analyse --generate-baseline`).
+
+Les tests de concurrence lancent deux processus PHP en parallèle (`pcntl`) et
+recréent le schéma de `gestdepense_test` à chaque exécution :
+
+```bash
+createdb gestdepense_test
+cd backend && vendor/bin/phpunit -c phpunit.pgsql.xml
+```
+
+### Intégration continue
+
+`.github/workflows/ci.yml` exécute à chaque push et pull request :
+
+- **Backend** : Pint, Larastan, tests SQLite, tests de concurrence sur
+  PostgreSQL 16, `composer audit` ;
+- **Frontend** : `npm ci`, lint, tests, build, `npm audit --omit=dev`.

@@ -129,7 +129,6 @@ export default function AnalyticsPage() {
     ? trends.reduce((s, t) => s + Number(t.expenses), 0) / trends.length
     : 0
   const totalIncomes = trends.reduce((s, t) => s + Number(t.incomes), 0)
-  const totalExpenses = trends.reduce((s, t) => s + Number(t.expenses), 0)
   const totalSavings = trends.reduce((s, t) => s + Number(t.savings), 0)
   const savingsRate = totalIncomes > 0 ? (totalSavings / totalIncomes) * 100 : 0
   const bestMonth = trends.length > 0

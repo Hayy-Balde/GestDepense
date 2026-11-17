@@ -202,7 +202,6 @@ export default function BudgetsPage() {
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on month/year change
     fetchBudget()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch when month/year change
   }, [currentMonth, currentYear])

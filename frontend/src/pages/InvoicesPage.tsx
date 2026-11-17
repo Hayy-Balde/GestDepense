@@ -16,8 +16,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { api } from '../services/api'
-import type { Invoice, InvoiceFormData, InvoicePayment, InvoiceDirection, InvoiceStatus } from '../types'
-import type { Account } from '../types/account'
+import type { Invoice, InvoiceFormData, InvoiceDirection, InvoiceStatus } from '../types'
 import {
   Dialog,
   DialogContent,
@@ -173,7 +172,6 @@ export default function InvoicesPage() {
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     fetchInvoices()
   }, [])
 

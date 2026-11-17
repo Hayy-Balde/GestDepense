@@ -54,6 +54,7 @@ export function MoneyActionModal({ open, onOpenChange, kind, entity, currency, a
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- réinitialisation du formulaire à l'ouverture
       setAmount("")
       setRegulateValue("")
       setSourceAccountId(accounts[0]?.id || "")
@@ -240,6 +241,7 @@ export function DeleteResolutionModal({ open, onOpenChange, entityName, accounts
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- réinitialisation du formulaire à l'ouverture
       setMode("redirect")
       setDestId(accounts[0]?.id || "")
       setError(null)

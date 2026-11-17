@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
-import { motion } from "framer-motion"
 import { ArrowRightLeft, Wallet, FolderOpen, Loader2, AlertCircle, CheckCircle2 } from "lucide-react"
-import { api, accountService, caisseService } from "../services/api"
+import { accountService, caisseService } from "../services/api"
 import { useAuthStore } from "../stores/authStore"
 import type { Account } from "../types/account"
 import type { Caisse } from "../types"

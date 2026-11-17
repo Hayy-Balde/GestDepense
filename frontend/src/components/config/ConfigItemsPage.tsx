@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createElement, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Plus, Pencil, Trash2, Loader2, AlertTriangle, Settings2 } from 'lucide-react'
 import { api } from '../../services/api'
@@ -69,7 +69,6 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
 
   const deletingItem = items.find((it) => it[primaryKey] === confirmDeleteId)
 
-  const Icon = resolveIcon(icon)
 
   const loadData = () => {
     setLoading(true)
@@ -85,6 +84,7 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement au changement d'endpoint
     loadData()
   }, [endpoint])
 
@@ -154,18 +154,13 @@ export function ConfigItemsPage({ title, description, endpoint, icon, primaryKey
     return String(item.label ?? item.value ?? item.code ?? item.name ?? item.slug ?? '')
   }
 
-  const tableFields = useMemo(
-    () => fields.filter((f) => f.key !== primaryKey && f.key !== 'is_active' && f.key !== 'sort_order'),
-    [fields, primaryKey],
-  )
-
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center space-x-2">
             <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-500">
-              <Icon className="w-5 h-5" />
+              {createElement(resolveIcon(icon), { className: 'w-5 h-5' })}
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)]">{title}</h1>
           </div>

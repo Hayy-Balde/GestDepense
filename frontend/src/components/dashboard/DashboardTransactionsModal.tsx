@@ -81,6 +81,7 @@ export function DashboardTransactionsModal({
   useEffect(() => {
     if (!open || !kind) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture de la modale
     setLoading(true);
     setError(null);
     setRows([]);

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react"
 import { motion } from "framer-motion"
 import { Move, History, ArrowDownLeft, ArrowUpRight, ArrowRightLeft, Wallet, FolderOpen, ExternalLink, Settings2, Lock, XCircle, HandCoins, Banknote, Undo2 } from "lucide-react"
 import { movementService } from "../services/api"
-import { useAuthStore } from "../stores/authStore"
 import type { Movement, MovementType } from "../types"
 import { Card } from "../components/ui/card"
 import { Badge } from "../components/ui/badge"
@@ -47,8 +46,6 @@ const TYPE_ORDER: MovementType[] = [
 const fmt = (n: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 0 }).format(n ?? 0)
 
 export default function MouvementsPage() {
-  const { user } = useAuthStore()
-  const currency = user?.currency_code || "GNF"
   const [movements, setMovements] = useState<Movement[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

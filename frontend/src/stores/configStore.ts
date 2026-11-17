@@ -205,7 +205,7 @@ export const useConfigStore = create<ConfigState>()((set, get) => ({
         expenseCategories: buildCategoryMap(categories, 'expense', DEFAULT_EXPENSE_CATEGORIES),
         incomeCategories: buildCategoryMap(categories, 'income', DEFAULT_INCOME_CATEGORIES),
       })
-    } catch (e) {
+    } catch {
       set({ loaded: true, loading: false, error: 'Impossible de charger la configuration.' })
     }
   },

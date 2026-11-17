@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { motion } from "framer-motion";
@@ -21,9 +21,9 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
   const [success, setSuccess] = useState(false);
-  // `useState` ferait perdre le token dès le premier rendu ; une ref permet de
-  // le lire une seule fois puis de purger l'URL.
-  const params = useRef({ token, email });
+  // Valeurs figées au premier rendu : l'URL est purgée juste après (voir
+  // l'effet ci-dessous), le jeton doit donc être conservé en état.
+  const [params] = useState({ token, email });
 
   // Le jeton de réinitialisation est un secret à usage unique. Le laisser dans
   // l'URL l'expose dans l'historique du navigateur, le `Referer` envoyé aux
@@ -47,8 +47,8 @@ export default function ResetPasswordPage() {
     setServerError("");
     try {
       await authService.resetPassword({
-        token: params.current.token,
-        email: params.current.email,
+        token: params.token,
+        email: params.email,
         password: data.password,
         password_confirmation: data.password_confirmation,
       });

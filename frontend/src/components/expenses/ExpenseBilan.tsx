@@ -31,6 +31,7 @@ export default function ExpenseBilan() {
     new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0 }).format(n ?? 0)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement au changement de période
     setLoading(true)
     expenseService
       .stats({ month: currentMonth, year: currentYear })

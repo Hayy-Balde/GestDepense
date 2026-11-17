@@ -80,7 +80,7 @@ deploy:
 		--exclude 'storage/framework/*' \
 		--exclude 'bootstrap/cache/*' \
 		backend/ "$(DEPLOY_DIR)/backend/"
-	@cp -R frontend/dist/* "$(DEPLOY_DIR)/frontend/"
+	@rsync -a --delete frontend/dist/ "$(DEPLOY_DIR)/frontend/"
 	@cp deploy/httpd-fintrack.conf "$(DEPLOY_DIR)/httpd-fintrack.conf"
 	@cd "$(DEPLOY_DIR)/backend" && php artisan migrate --no-interaction >/dev/null 2>&1 || true
 	@cd "$(DEPLOY_DIR)/backend" && php artisan optimize:clear >/dev/null 2>&1 || true

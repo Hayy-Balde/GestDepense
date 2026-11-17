@@ -50,6 +50,10 @@ Depuis le lot P1 « vérification d'email », les règles suivantes s'appliquent
 - En local, Mailpit (`smtp` sur `127.0.0.1:1025`, interface `:8025`) capture les
   emails ; en production, configurer un transport SMTP réel, sinon aucun
   utilisateur ne peut vérifier son adresse.
+- Si l'email de vérification ne peut pas être envoyé à l'inscription, celle-ci
+  est **annulée** (`503`, code `email_delivery_failed`) : aucun compte non
+  vérifié orphelin n'est créé et l'adresse reste disponible pour une nouvelle
+  tentative.
 - Les comptes existants dont `email_verified_at` est nul devront vérifier leur
   adresse à la prochaine connexion ; ils peuvent demander un nouveau lien
   depuis `/verifier-email`.
