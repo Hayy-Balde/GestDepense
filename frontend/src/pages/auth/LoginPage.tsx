@@ -69,6 +69,12 @@ export default function LoginPage() {
       finishLogin(res);
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string; errors?: { email?: string[] } } } };
+      // Sans réponse (réseau coupé, API arrêtée, requête bloquée), parler de
+      // mot de passe incorrect enverrait l'utilisateur sur une fausse piste.
+      if (!error.response) {
+        setServerError("Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.");
+        return;
+      }
       const msg = error.response?.data?.message
         || error.response?.data?.errors?.email?.[0]
         || "Email ou mot de passe incorrect.";
