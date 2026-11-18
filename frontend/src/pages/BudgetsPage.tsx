@@ -207,12 +207,21 @@ export default function BudgetsPage() {
     setDetailCat(cat)
     setDetailExpenses([])
     setDetailLoading(true)
-    api
-      .get('/expenses', { params: { category_id: cat.category.id, month: currentMonth, year: currentYear } })
-      .then((res) => {
-        const rows = res.data?.data || res.data || []
-        setDetailExpenses(rows)
-      })
+    // L'API pagine : on parcourt toutes les pages pour lister chaque dépense
+    // du mois, et pas seulement les plus récentes.
+    const loadAll = async (): Promise<Expense[]> => {
+      const rows: Expense[] = []
+      for (let page = 1; ; page++) {
+        const res = await api.get('/expenses', {
+          params: { category_id: cat.category.id, month: currentMonth, year: currentYear, per_page: 200, page },
+        })
+        const data = res.data
+        rows.push(...(Array.isArray(data) ? data : data?.data ?? []))
+        if (Array.isArray(data) || !data?.last_page || page >= data.last_page) return rows
+      }
+    }
+    loadAll()
+      .then(setDetailExpenses)
       .catch(() => setDetailExpenses([]))
       .finally(() => setDetailLoading(false))
   }
