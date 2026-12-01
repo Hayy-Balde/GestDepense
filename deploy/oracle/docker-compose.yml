@@ -1,0 +1,117 @@
+# Fin-Track — API Laravel + PostgreSQL sur une VM (Oracle Cloud Always Free
+# ou tout serveur Linux). Réutilisable tel quel sur votre futur serveur.
+#
+# Seul Caddy est exposé (ports 80/443, HTTPS automatique Let's Encrypt).
+# L'API et la base restent sur le réseau Docker interne : l'API fait
+# confiance aux en-têtes X-Forwarded-* (trustProxies '*'), elle ne doit
+# donc jamais être joignable directement depuis Internet.
+
+name: fintrack
+
+x-api-env: &api-env
+  APP_NAME: Fin-Track
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?APP_KEY manquant (lancez install.sh)}
+  APP_URL: https://${API_DOMAIN:?API_DOMAIN manquant}
+  APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: info
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_DATABASE: gestdepense
+  DB_USERNAME: gestdepense
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant (lancez install.sh)}
+  # Base sur le réseau Docker interne, jamais exposée : pas de TLS nécessaire.
+  DB_SSLMODE: disable
+  SESSION_DRIVER: database
+  SESSION_SECURE_COOKIE: "true"
+  SESSION_ENCRYPT: "true"
+  SESSION_SAME_SITE: lax
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  SANCTUM_TOKEN_EXPIRATION_MINUTES: "1440"
+  SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:-}
+  AUTH_MAX_SESSIONS: "10"
+  AUTH_REMEMBER_LIFETIME_MINUTES: "43200"
+  FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL manquant}
+  MOBILE_CALLBACK_URL: fintrack://auth/callback
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-tls}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@example.com}
+  MAIL_FROM_NAME: Fin-Track
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gestdepense
+      POSTGRES_USER: gestdepense
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gestdepense -d gestdepense"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ../../backend
+    image: fintrack-api:latest
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - api-storage:/app/storage/app
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+
+  # Planificateur Laravel (renouvellement d'abonnements, récurrences, purge
+  # des jetons). Les migrations sont lancées par `api`, pas ici.
+  scheduler:
+    build:
+      context: ../../backend
+    image: fintrack-api:latest
+    restart: unless-stopped
+    environment: *api-env
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
+volumes:
+  db-data:
+  api-storage:
+  caddy-data:
+  caddy-config:

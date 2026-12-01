@@ -1,0 +1,6 @@
+# HTTPS automatique (Let's Encrypt) pour le domaine de l'API.
+# Sans nom de domaine, utilisez <IP-avec-tirets>.sslip.io (voir README).
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8080
+}
