@@ -20,3 +20,6 @@ backend/.phpunit.result.cache
 .DS_Store
 Thumbs.db
 *.log
+
+# Config Android publique (URL de l API de production, aucun secret)
+!frontend/.env.android

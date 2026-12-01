@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import { AlertCircle } from "lucide-react";
 import type { User } from "@/types/auth";
+import { API_ORIGIN } from "@/lib/apiConfig";
+import { takePkceVerifier } from "@/lib/native";
 
 /**
  * Retour de la connexion Google.
@@ -73,12 +75,11 @@ export default function CallbackPage() {
 }
 
 function apiPostExchange(code: string, signal: AbortSignal) {
-  const base = (import.meta.env.VITE_API_URL || "http://localhost:12000/api/v1").replace(/\/api\/v1\/?$/, "");
-
-  return fetch(`${base}api/auth/oauth/exchange`, {
+  return fetch(`${API_ORIGIN}/api/auth/oauth/exchange`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ code }),
+    // Connexion depuis l'appli Android : preuve PKCE liée au code.
+    body: JSON.stringify({ code, code_verifier: takePkceVerifier() ?? undefined }),
     signal,
   }).then(async (response) => {
     if (!response.ok) throw new Error("exchange_failed");

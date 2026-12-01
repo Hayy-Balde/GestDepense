@@ -114,7 +114,7 @@ export function MobileNav() {
         </div>
       )}
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden border-t border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-xl">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden pb-[env(safe-area-inset-bottom)] border-t border-[var(--border)] bg-[var(--card)]/90 backdrop-blur-xl">
         <div className="flex items-center justify-around h-16 px-2">
           {primaryItems.map((item) => {
             const active = isActive(item.path)

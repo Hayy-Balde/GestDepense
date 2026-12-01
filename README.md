@@ -108,3 +108,32 @@ Si le Backend renvoie une erreur `401 Unauthorized` (Token expiré ou invalide),
 ```bash
 cd frontend && npm run build
 ```
+
+---
+
+## 📱 Application Android
+
+L'application Android emballe le frontend React avec **Capacitor 8** : même code, mêmes écrans, même API (`frontend/android`).
+
+### Obtenir l'APK sans rien installer
+Le workflow GitHub Actions **Android APK** (`.github/workflows/android.yml`) compile l'APK à chaque push touchant `frontend/` (ou manuellement via *Actions → Android APK → Run workflow*). Téléchargez l'artefact `fintrack-apk`, puis installez `app-debug.apk` sur le téléphone (autoriser les sources inconnues).
+
+Pour un APK/AAB **release signé** (Play Store), ajoutez les secrets : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+### Compiler en local (Android Studio + JDK 21)
+```bash
+cd frontend
+npm install
+npm run build:android   # build web (API de prod, cf. .env.android) + cap sync
+npm run android:open    # ouvre Android Studio
+# ou : npm run android:apk  → android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+### Spécificités natives
+- **Connexion Google** : ouverte dans un onglet Chrome (Google interdit les WebViews), retour par le lien profond `fintrack://auth/callback`, code lié à un défi **PKCE** (S256).
+- **Rapports PDF** : enregistrés puis proposés via la feuille de partage Android.
+- Bouton retour matériel, barre d'état synchronisée avec le thème, encoches (safe areas), sauvegarde cloud désactivée.
+
+### Côté API
+- CORS : l'origine `https://localhost` (WebView Capacitor) est autorisée.
+- `MOBILE_CALLBACK_URL` (défaut `fintrack://auth/callback`) : redirection après la connexion Google mobile.

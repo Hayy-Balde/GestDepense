@@ -9,7 +9,7 @@ import { Toaster } from '../ui/toaster'
 export function AppLayout() {
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--background)]">
+    <div className="flex h-[calc(100dvh-env(safe-area-inset-top))] overflow-hidden bg-[var(--background)]">
       {/* Sidebar */}
       <Sidebar />
 
@@ -22,7 +22,7 @@ export function AppLayout() {
               de la sidebar. Les pages qui doivent rester étroites (paramètres,
               migration) limitent elles-mêmes leur largeur, plutôt que d'imposer
               ici une contrainte à toute l'application. */}
-          <div className="p-4 md:p-6 lg:p-8 w-full pb-24 lg:pb-8">
+          <div className="p-4 md:p-6 lg:p-8 w-full pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">
             <Outlet />
           </div>
         </main>

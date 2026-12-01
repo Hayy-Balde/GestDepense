@@ -106,7 +106,7 @@ export default function ReportsPage() {
       const data = res.data as ReportSummary
       setReport(data)
       if (download) {
-        generateReportPdf({
+        await generateReportPdf({
           report: data,
           userName: user?.name ?? 'Utilisateur',
           currency,

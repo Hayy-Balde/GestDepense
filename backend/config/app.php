@@ -56,6 +56,9 @@ return [
 
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:12005'),
 
+    // Lien profond de l'application Android pour le retour de la connexion Google.
+    'mobile_callback_url' => env('MOBILE_CALLBACK_URL', 'fintrack://auth/callback'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

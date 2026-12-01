@@ -1,0 +1,64 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Construire le web et synchroniser Android
+        run: npm run build:android
+
+      - name: Compiler l'APK (debug)
+        working-directory: frontend/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      # Build signé, uniquement si les secrets de signature sont configurés
+      # (Settings > Secrets and variables > Actions).
+      - name: Compiler l'APK et l'AAB signés (release)
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
+        working-directory: frontend/android
+        env:
+          FINTRACK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FINTRACK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FINTRACK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export FINTRACK_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fintrack-apk
+          path: |
+            frontend/android/app/build/outputs/apk/**/*.apk
+            frontend/android/app/build/outputs/bundle/**/*.aab
+          if-no-files-found: error

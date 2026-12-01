@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { ReportSummary } from '@/types'
+import { savePdf } from './native'
 
 interface PdfReportOptions {
   report: ReportSummary
@@ -65,7 +66,7 @@ function buildRows(report: ReportSummary): TransactionRow[] {
   return [...incomes, ...expenses, ...cash].sort((a, b) => a.date.localeCompare(b.date))
 }
 
-export function generateReportPdf({ report, userName, currency }: PdfReportOptions): void {
+export async function generateReportPdf({ report, userName, currency }: PdfReportOptions): Promise<void> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
 
@@ -227,5 +228,5 @@ export function generateReportPdf({ report, userName, currency }: PdfReportOptio
     },
   })
 
-  doc.save(`rapport-${report.interval.start}-${report.interval.end}.pdf`)
+  await savePdf(doc, `rapport-${report.interval.start}-${report.interval.end}.pdf`)
 }

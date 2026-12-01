@@ -9,6 +9,8 @@ import { AuthLayout } from "@/components/layout/AuthLayout";
 import { authService } from "@/services/auth";
 import { useAuthStore } from "@/stores/authStore";
 import type { User } from "@/types/auth";
+import { API_ORIGIN } from "@/lib/apiConfig";
+import { isNative, startGoogleLogin } from "@/lib/native";
 
 interface LoginForm {
   email: string;
@@ -246,7 +248,12 @@ export default function LoginPage() {
       {/* Social buttons */}
       <div className="grid grid-cols-1 gap-3">
         <a
-          href={`${(import.meta.env.VITE_API_URL || 'http://localhost:12000/api/v1').replace(/\/api\/v1\/?$/, '')}api/auth/google/redirect`}
+          href={`${API_ORIGIN}/api/auth/google/redirect`}
+          onClick={(e) => {
+            if (!isNative) return
+            e.preventDefault()
+            void startGoogleLogin()
+          }}
           className="flex items-center justify-center gap-2 h-11 rounded-xl border border-[var(--border)] bg-[var(--card)] text-sm font-medium text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">

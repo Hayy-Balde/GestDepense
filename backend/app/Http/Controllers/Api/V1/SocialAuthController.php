@@ -25,13 +25,35 @@ class SocialAuthController extends Controller
      */
     private const ALLOWED_PROVIDERS = ['google'];
 
+    /**
+     * Préfixe du paramètre `state` pour une connexion lancée depuis
+     * l'application Android. Socialite en mode `stateless()` n'utilise pas ce
+     * paramètre : il transporte ici la plateforme d'origine et le défi PKCE
+     * (`android.<défi>`), renvoyés tels quels par le fournisseur.
+     */
+    private const MOBILE_STATE_PREFIX = 'android.';
+
+    /** Défi PKCE S256 : 43 caractères base64url. */
+    private const PKCE_CHALLENGE_PATTERN = '/^[A-Za-z0-9_-]{43}$/';
+
     public function __construct(
         protected OAuthHandoffService $handoff,
     ) {}
 
-    public function redirect(string $provider)
+    public function redirect(Request $request, string $provider)
     {
         $this->guardProvider($provider);
+
+        if ($request->query('platform') === 'android') {
+            $challenge = (string) $request->query('code_challenge', '');
+
+            abort_unless(preg_match(self::PKCE_CHALLENGE_PATTERN, $challenge) === 1, 422, 'code_challenge invalide.');
+
+            return Socialite::driver($provider)
+                ->stateless()
+                ->with(['state' => self::MOBILE_STATE_PREFIX.$challenge])
+                ->redirect();
+        }
 
         // `stateless()` est conservé car l'API est sans cookie de session :
         // le jeton `state` signé par Socialite reste transmis, ce qui lie le
@@ -59,6 +81,17 @@ class SocialAuthController extends Controller
         // Ne pas purger les sessions ici : auparavant chaque connexion Google
         // déconnectait l'utilisateur de tous ses autres appareils. La révocation
         // reste une action explicite (logout, changement de mot de passe).
+        // Application Android : retour via le lien profond `fintrack://`. Le
+        // code est lié au défi PKCE de l'appli : intercepté par une autre
+        // application, il ne peut pas être échangé sans le vérificateur.
+        $challenge = $this->mobileChallenge((string) $request->query('state', ''));
+
+        if ($challenge !== null) {
+            $code = $this->handoff->issue($user, $challenge);
+
+            return redirect()->away($this->mobileCallbackUrl().'?code='.$code);
+        }
+
         return redirect()->away($this->frontendUrl().'/auth/callback?code='.$this->handoff->issue($user));
     }
 
@@ -72,9 +105,10 @@ class SocialAuthController extends Controller
     {
         $validated = $request->validate([
             'code' => 'required|string|size:64',
+            'code_verifier' => ['nullable', 'string', 'min:43', 'max:128', 'regex:/^[A-Za-z0-9._~-]+$/'],
         ]);
 
-        $user = $this->handoff->redeem($validated['code']);
+        $user = $this->handoff->redeem($validated['code'], $validated['code_verifier'] ?? null);
 
         if ($user === null) {
             return response()->json([
@@ -143,6 +177,22 @@ class SocialAuthController extends Controller
     private function guardProvider(string $provider): void
     {
         abort_unless(in_array($provider, self::ALLOWED_PROVIDERS, true), 404);
+    }
+
+    private function mobileChallenge(string $state): ?string
+    {
+        if (! str_starts_with($state, self::MOBILE_STATE_PREFIX)) {
+            return null;
+        }
+
+        $challenge = substr($state, strlen(self::MOBILE_STATE_PREFIX));
+
+        return preg_match(self::PKCE_CHALLENGE_PATTERN, $challenge) === 1 ? $challenge : null;
+    }
+
+    private function mobileCallbackUrl(): string
+    {
+        return (string) config('app.mobile_callback_url', 'fintrack://auth/callback');
     }
 
     private function frontendUrl(): string
