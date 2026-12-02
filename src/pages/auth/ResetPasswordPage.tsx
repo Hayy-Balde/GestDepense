@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { motion } from "framer-motion";
 import { Lock, Eye, EyeOff, AlertCircle, CheckCircle2, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,30 +21,43 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
   const [success, setSuccess] = useState(false);
+  // `useState` ferait perdre le token dès le premier rendu ; une ref permet de
+  // le lire une seule fois puis de purger l'URL.
+  const params = useRef({ token, email });
+
+  // Le jeton de réinitialisation est un secret à usage unique. Le laisser dans
+  // l'URL l'expose dans l'historique du navigateur, le `Referer` envoyé aux
+  // ressources tierces et la télémétrie. On le retire de l'adresse une fois lu.
+  useEffect(() => {
+    if (!token) return;
+
+    window.history.replaceState({}, "", window.location.pathname);
+  }, [token]);
 
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
-    watch,
   } = useForm<ResetForm>();
 
-  const password = watch("password");
+  const password = useWatch({ control, name: "password" });
 
   const onSubmit = async (data: ResetForm) => {
     setServerError("");
     try {
       await authService.resetPassword({
-        token,
-        email,
+        token: params.current.token,
+        email: params.current.email,
         password: data.password,
         password_confirmation: data.password_confirmation,
       });
       setSuccess(true);
       setTimeout(() => navigate("/connexion", { replace: true }), 3000);
-    } catch (err: any) {
-      const msg = err.response?.data?.message
-        || err.response?.data?.errors?.email?.[0]
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string; errors?: { email?: string[] } } } };
+      const msg = error.response?.data?.message
+        || error.response?.data?.errors?.email?.[0]
         || "Une erreur est survenue. Veuillez réessayer.";
       setServerError(msg);
     }

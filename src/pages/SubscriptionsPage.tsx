@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { resolveIcon } from '@/lib/iconMap'
 import { useForm } from 'react-hook-form'
 import { motion } from 'framer-motion'
 import { format, parseISO, differenceInDays } from 'date-fns'
@@ -16,8 +17,9 @@ import {
 } from 'lucide-react'
 import { api } from '../services/api'
 import type { Subscription, SubscriptionFormData, BillingCycle } from '../types'
+import type { Account } from '../types/account'
 import { useAuthStore } from '../stores/authStore'
-import { BILLING_CYCLES, CURRENCIES } from '../lib/constants'
+import { useConfig } from '../hooks/useConfig'
 import { cn } from '../lib/utils'
 import {
   Dialog,
@@ -38,12 +40,17 @@ import { Badge } from '../components/ui/badge'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { Separator } from '../components/ui/separator'
+import { ConfirmDialog } from '../components/ui/confirm-dialog'
+import { useToastStore, getApiErrorMessage } from '../stores/toastStore'
+import { useTargets, toTargets } from '../hooks/useTargets'
+import TargetSelect from '../components/money/TargetSelect'
 
 const MOCK_SUBSCRIPTIONS: Subscription[] = [
   {
     id: 'mock-1',
     user_id: '',
     account_id: null,
+    caisse_id: null,
     name: 'Netflix',
     amount: 29900,
     currency_code: 'GNF',
@@ -62,6 +69,7 @@ const MOCK_SUBSCRIPTIONS: Subscription[] = [
     id: 'mock-2',
     user_id: '',
     account_id: null,
+    caisse_id: null,
     name: 'Spotify',
     amount: 9900,
     currency_code: 'GNF',
@@ -80,6 +88,7 @@ const MOCK_SUBSCRIPTIONS: Subscription[] = [
     id: 'mock-3',
     user_id: '',
     account_id: null,
+    caisse_id: null,
     name: 'Dropbox',
     amount: 15000,
     currency_code: 'GNF',
@@ -98,6 +107,7 @@ const MOCK_SUBSCRIPTIONS: Subscription[] = [
     id: 'mock-4',
     user_id: '',
     account_id: null,
+    caisse_id: null,
     name: 'Amazon Prime',
     amount: 79000,
     currency_code: 'GNF',
@@ -152,6 +162,7 @@ function SkeletonCard() {
 
 export default function SubscriptionsPage() {
   const { user } = useAuthStore()
+  const { billingCycles, currencies } = useConfig()
   const currency = user?.currency_code || 'GNF'
 
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
@@ -160,11 +171,20 @@ export default function SubscriptionsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Subscription | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const { accounts, caisses } = useTargets()
+  const targets = toTargets(accounts, caisses)
+  const { success, error: toastError } = useToastStore()
+
+  const deletingSub = subscriptions.find((s) => s.id === confirmDeleteId)
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
+    clearErrors,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<SubscriptionFormData>()
 
@@ -184,25 +204,29 @@ export default function SubscriptionsPage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     fetchSubscriptions()
   }, [])
 
-  const bill = (s: Subscription) => s.amount
-  const annual = (s: Subscription) => s.amount * annualMultiplier[s.billing_cycle]
+  const accountName = (id: string | null | undefined) =>
+    accounts.find((a: Account) => a.id === id)?.name ?? 'Compte lié'
+
+  const annual = (s: Subscription) => Number(s.amount) * annualMultiplier[s.billing_cycle]
 
   const totalMonthly = subscriptions
     .filter((s) => s.is_active)
     .reduce((sum, s) => {
-      if (s.billing_cycle === 'monthly') return sum + s.amount
-      if (s.billing_cycle === 'yearly') return sum + s.amount / 12
-      if (s.billing_cycle === 'weekly') return sum + s.amount * 52 / 12
-      if (s.billing_cycle === 'quarterly') return sum + s.amount / 3
+      const amt = Number(s.amount)
+      if (s.billing_cycle === 'monthly') return sum + amt
+      if (s.billing_cycle === 'yearly') return sum + amt / 12
+      if (s.billing_cycle === 'weekly') return sum + amt * 52 / 12
+      if (s.billing_cycle === 'quarterly') return sum + amt / 3
       return sum
     }, 0)
 
   const totalAnnual = subscriptions
     .filter((s) => s.is_active)
-    .reduce((sum, s) => sum + annual(s), 0)
+    .reduce((sum, s, ) => sum + annual(s), 0)
 
   const activeCount = subscriptions.filter((s) => s.is_active).length
 
@@ -217,7 +241,7 @@ export default function SubscriptionsPage() {
     return {
       days,
       count: upcomingItems.length,
-      total: upcomingItems.reduce((sum, s) => sum + s.amount, 0),
+      total: upcomingItems.reduce((sum, s) => sum + Number(s.amount), 0),
     }
   })
 
@@ -230,6 +254,7 @@ export default function SubscriptionsPage() {
       billing_cycle: 'monthly',
       next_billing_date: '',
       account_id: '',
+      caisse_id: '',
       icon: '📱',
       color: '#06B6D4',
       url: '',
@@ -248,7 +273,8 @@ export default function SubscriptionsPage() {
       billing_cycle: sub.billing_cycle,
       next_billing_date: sub.next_billing_date,
       account_id: sub.account_id || '',
-      icon: sub.icon,
+      caisse_id: sub.caisse_id || '',
+      icon: sub.icon ?? '',
       color: sub.color,
       url: sub.url || '',
       is_active: sub.is_active,
@@ -262,6 +288,7 @@ export default function SubscriptionsPage() {
       const payload = {
         ...data,
         account_id: data.account_id || null,
+        caisse_id: data.caisse_id || null,
         url: data.url || null,
       }
       if (editing) {
@@ -279,7 +306,7 @@ export default function SubscriptionsPage() {
         : [
             ...subscriptions,
             {
-              id: `mock-${Date.now()}`,
+              id: `mock-${crypto.randomUUID()}`,
               user_id: '',
               account_id: data.account_id || null,
               ...data,
@@ -298,11 +325,33 @@ export default function SubscriptionsPage() {
   const handleDelete = async (id: string) => {
     setDeleting(id)
     try {
-      await api.delete(`/subscriptions/${id}`)
+      const res = await api.delete(`/subscriptions/${id}`)
+      success((res.data as { message?: string })?.message || 'Abonnement supprimé avec succès.')
+      setConfirmDeleteId(null)
       setSubscriptions((prev) => prev.filter((s) => s.id !== id))
-    } catch {
+    } catch (err) {
+      toastError(getApiErrorMessage(err, "Erreur lors de la suppression de l'abonnement."))
+      setConfirmDeleteId(null)
       setSubscriptions((prev) => prev.filter((s) => s.id !== id))
-      setError('Backend non connecté — suppression locale effectuée.')
+    } finally {
+      setDeleting(null)
+    }
+  }
+
+  const handlePay = async (sub: Subscription) => {
+    if (!sub.account_id && !sub.caisse_id) {
+      toastError("Cet abonnement n'a aucune source de paiement liée.")
+      return
+    }
+    setDeleting(sub.id)
+    try {
+      const res = await api.post(`/subscriptions/${sub.id}/pay`)
+      success((res.data as { message?: string })?.message || 'Abonnement payé avec succès.')
+      setSubscriptions((prev) =>
+        prev.map((s) => (s.id === sub.id ? { ...s, next_billing_date: new Date().toISOString() } : s))
+      )
+    } catch (err) {
+      toastError(getApiErrorMessage(err, 'Solde insuffisant ou erreur lors du paiement.'))
     } finally {
       setDeleting(null)
     }
@@ -327,7 +376,7 @@ export default function SubscriptionsPage() {
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
+    <div className="p-6 space-y-6 animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-[var(--border)]">
         <div>
@@ -361,7 +410,7 @@ export default function SubscriptionsPage() {
 
       {/* Summary cards */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
@@ -373,7 +422,7 @@ export default function SubscriptionsPage() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
           <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5">
             <p className="text-sm font-medium text-[var(--muted-foreground)]">
               Total mensuel
@@ -438,7 +487,7 @@ export default function SubscriptionsPage() {
 
       {/* Subscription cards grid */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
           {[1, 2, 3, 4].map((i) => (
             <SkeletonCard key={i} />
           ))}
@@ -460,7 +509,7 @@ export default function SubscriptionsPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5">
           {subscriptions.map((sub) => {
             const daysUntil = differenceInDays(
               parseISO(sub.next_billing_date),
@@ -486,12 +535,13 @@ export default function SubscriptionsPage() {
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
                         <div
-                          className="w-10 h-10 rounded-lg flex items-center justify-center text-lg"
+                          className="w-10 h-10 rounded-lg flex items-center justify-center"
                           style={{
                             backgroundColor: `${sub.color}15`,
+                            color: sub.color,
                           }}
                         >
-                          {sub.icon}
+                          {(() => { const Icon = resolveIcon(sub.icon); return <Icon className="w-5 h-5" /> })()}
                         </div>
                         <div className="min-w-0">
                           <CardTitle className="text-base truncate max-w-[140px]">
@@ -552,11 +602,15 @@ export default function SubscriptionsPage() {
                         </div>
                       )}
 
-                      {/* Account */}
-                      {sub.account_id && (
+                      {/* Cible de paiement */}
+                      {(sub.account_id || sub.caisse_id) && (
                         <div className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
                           <CreditCard className="w-3 h-3" />
-                          <span>Compte lié</span>
+                          <span>
+                            {sub.caisse
+                              ? `Caisse ${sub.caisse.name}`
+                              : accountName(sub.account_id)}
+                          </span>
                         </div>
                       )}
 
@@ -599,6 +653,14 @@ export default function SubscriptionsPage() {
 
                       <div className="flex items-center gap-1">
                         <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handlePay(sub)}
+                          disabled={deleting === sub.id || !sub.is_active}
+                        >
+                          Payer
+                        </Button>
+                        <Button
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => openEdit(sub)}
@@ -620,7 +682,7 @@ export default function SubscriptionsPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          onClick={() => handleDelete(sub.id)}
+                          onClick={() => setConfirmDeleteId(sub.id)}
                           disabled={deleting === sub.id}
                           className="text-red-500 hover:text-red-600 hover:bg-red-500/10"
                         >
@@ -704,7 +766,7 @@ export default function SubscriptionsPage() {
                   className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   {...register('currency_code')}
                 >
-                  {CURRENCIES.map((c) => (
+                  {currencies.map((c) => (
                     <option key={c.code} value={c.code}>
                       {c.flag} {c.code} — {c.symbol}
                     </option>
@@ -721,7 +783,7 @@ export default function SubscriptionsPage() {
                   className="flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   {...register('billing_cycle')}
                 >
-                  {BILLING_CYCLES.map((bc) => (
+                  {billingCycles.map((bc) => (
                     <option key={bc.value} value={bc.value}>
                       {bc.label}
                     </option>
@@ -766,16 +828,18 @@ export default function SubscriptionsPage() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="account_id">
-                Compte lié <span className="text-[var(--muted-foreground)]">(optionnel)</span>
-              </Label>
-              <Input
-                id="account_id"
-                placeholder="ID du compte"
-                {...register('account_id')}
-              />
-            </div>
+            <TargetSelect
+              id="sub-target"
+              label="Source de paiement"
+              hint="Utilisée à chaque échéance. Un compte permet de payer depuis le solde ; une caisse puise dans son enveloppe de dépenses."
+              value={{ account_id: watch('account_id'), caisse_id: watch('caisse_id') }}
+              targets={targets}
+              onChange={(v) => {
+                setValue('account_id', v.account_id ?? undefined)
+                setValue('caisse_id', v.caisse_id ?? undefined)
+                clearErrors(['account_id', 'caisse_id'])
+              }}
+            />
 
             <div className="space-y-2">
               <Label htmlFor="url">
@@ -835,6 +899,21 @@ export default function SubscriptionsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmDeleteId !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDeleteId(null)
+        }}
+        title="Supprimer cet abonnement ?"
+        description={
+          deletingSub
+            ? `« ${deletingSub.name} » sera définitivement supprimé.`
+            : undefined
+        }
+        loading={deleting === confirmDeleteId}
+        onConfirm={() => confirmDeleteId && handleDelete(confirmDeleteId)}
+      />
     </div>
   )
 }
