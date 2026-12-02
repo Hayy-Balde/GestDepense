@@ -105,7 +105,13 @@ export function Header() {
     setNotifLoading(true)
     notificationService
       .getAll()
-      .then((res) => setNotifs(res.data || []))
+      // L'API renvoie `{ data: [...], unread_count }` ; un ancien format
+      // (tableau brut) reste accepté.
+      .then((res) => {
+        const body = res.data
+        const list = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : []
+        setNotifs(list)
+      })
       .catch((err) => toastError(getApiErrorMessage(err, 'Impossible de charger les notifications.')))
       .finally(() => setNotifLoading(false))
   }
