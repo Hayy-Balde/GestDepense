@@ -5,11 +5,16 @@ import { MobileNav } from './MobileNav'
 import { QuickAddModals } from './QuickAddModals'
 import { LockScreen } from './LockScreen'
 import { Toaster } from '../ui/toaster'
+import { OfflineStatus } from '../offline/OfflineStatus'
+import { useOfflineStore } from '@/lib/offline/store'
 
 export function AppLayout() {
+  // Après une synchronisation, la page courante est remontée pour relire des
+  // soldes et listes à jour (les copies locales ont été invalidées).
+  const syncVersion = useOfflineStore((s) => s.syncVersion)
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-[calc(100dvh-env(safe-area-inset-top))] overflow-hidden bg-background">
       {/* Sidebar */}
       <Sidebar />
 
@@ -22,8 +27,8 @@ export function AppLayout() {
               de la sidebar. Les pages qui doivent rester étroites (paramètres,
               migration) limitent elles-mêmes leur largeur, plutôt que d'imposer
               ici une contrainte à toute l'application. */}
-          <div className="w-full px-4 pt-5 pb-28 md:px-6 lg:px-10 lg:pt-8 lg:pb-12">
-            <Outlet />
+          <div className="w-full px-4 pt-5 pb-[calc(7rem+env(safe-area-inset-bottom))] md:px-6 lg:px-10 lg:pt-8 lg:pb-12">
+            <Outlet key={syncVersion} />
           </div>
         </main>
       </div>
@@ -36,6 +41,9 @@ export function AppLayout() {
 
       {/* Session inactivity lock */}
       <LockScreen />
+
+      {/* Mode hors ligne : connexion, opérations en attente ou refusées */}
+      <OfflineStatus />
 
       {/* Global toasts */}
       <Toaster />

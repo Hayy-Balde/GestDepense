@@ -19,7 +19,7 @@ function App() {
   }, [isAuthenticated, configLoaded, loadConfig]);
 
   return (
-    <div className="App min-h-screen bg-[var(--background)] text-[var(--foreground)] font-sans">
+    <div className="App min-h-screen pt-[env(safe-area-inset-top)] bg-[var(--background)] text-[var(--foreground)] font-sans">
       <AppRouter />
     </div>
   );

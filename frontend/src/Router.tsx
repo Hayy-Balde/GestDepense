@@ -2,6 +2,7 @@ import React from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { AppLayout } from "./components/layout/AppLayout";
 import ProtectedRoute from "./components/layout/ProtectedRoute";
+import { initNative } from "./lib/native";
 
 // Auth pages
 const LoginPage       = React.lazy(() => import("./pages/auth/LoginPage"));
@@ -217,6 +218,9 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+// Application Android : liens profonds, bouton retour, barre d'état.
+void initNative((to, opts) => router.navigate(to, opts));
 
 export default function AppRouter() {
   return <RouterProvider router={router} />;

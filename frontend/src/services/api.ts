@@ -1,4 +1,5 @@
 import axios from "axios";
+import { installOffline } from "@/lib/offline/engine";
 
 /**
  * Origine de l'API, sans `/api/v1` ni `/` final : VITE_API_URL peut valoir
@@ -43,6 +44,10 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+// Mode hors ligne : cache des lectures, file d'attente des saisies (src/lib/offline).
+// Sonde de reconnexion : `/up`, route de santé Laravel sans authentification.
+installOffline(api, { pingUrl: `${API_ORIGIN}/up` });
 
 export const expenseService = {
   getAll: (params?: Record<string, unknown>) => api.get("/expenses", { params }),

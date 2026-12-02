@@ -293,3 +293,68 @@ cd backend && vendor/bin/phpunit -c phpunit.pgsql.xml
 - **Backend** : Pint, Larastan, tests SQLite, tests de concurrence sur
   PostgreSQL 16, `composer audit` ;
 - **Frontend** : `npm ci`, lint, tests, build, `npm audit --omit=dev`.
+
+---
+
+## 📱 Application Android
+
+L'application Android emballe le frontend React avec **Capacitor 8** : même code, mêmes écrans, même API de production (`frontend/android`).
+
+La version de l'appli vient du champ `version` de `frontend/package.json` : `versionName` le reprend tel quel et `versionCode` vaut `majeur × 10000 + mineur × 100 + correctif`. Incrémenter ce champ avant chaque nouvel APK.
+
+### Obtenir l'APK sans rien installer
+Le workflow GitHub Actions **Android APK** (`.github/workflows/android.yml`) compile l'APK à chaque push touchant `frontend/` (ou manuellement via *Actions → Android APK → Run workflow*). Téléchargez l'artefact `fintrack-apk`, puis installez `app-debug.apk` sur le téléphone (autoriser les sources inconnues).
+
+Pour un APK/AAB **release signé** (Play Store), ajoutez les secrets : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+### Compiler en local (SDK Android + JDK 21)
+```bash
+cd frontend
+npm install
+npm run build:android   # build web (API de prod, cf. .env.android) + cap sync
+npm run android:open    # ouvre Android Studio
+# ou : npm run android:apk  → android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+### Spécificités natives
+- **Connexion Google** : ouverte dans un onglet Chrome (Google interdit les WebViews), retour par le lien profond `fintrack://auth/callback`, code lié à un défi **PKCE** (S256).
+- **Rapports PDF** : enregistrés puis proposés via la feuille de partage Android.
+- Bouton retour matériel, barre d'état synchronisée avec le thème, encoches (safe areas), sauvegarde cloud désactivée.
+
+### Côté API
+- CORS : les origines `https://localhost` (WebView Capacitor) et `app://fintrack` (Electron) sont autorisées.
+- `GET /api/auth/google/redirect?platform=android|desktop&code_challenge=…` : le défi PKCE est mémorisé avec le `state` (toujours lié au navigateur par cookie), et le retour se fait vers `MOBILE_CALLBACK_URL` (défaut `fintrack://auth/callback`). `POST /api/auth/oauth/exchange` exige alors `code_verifier`.
+
+---
+
+## 🖥 Application macOS
+
+`desktop/` emballe le même frontend avec **Electron** (Chromium, comme la WebView Android ; Tauri demanderait Rust et utiliserait WebKit, Capacitor ne cible pas macOS). Elle appelle l'API de production (`frontend/.env.desktop`).
+
+```bash
+cd desktop
+npm install
+npm start      # build web (vite --mode desktop) puis lance l'appli
+npm run dist   # → desktop/release/Fin-Track-<version>.dmg (+ release/mac/Fin-Track.app)
+```
+
+- Les fichiers sont servis par le protocole interne `app://fintrack` (origine stable, routeur React, IndexedDB) ; la page n'a accès ni à Node ni à l'IPC brut (`contextIsolation`, `sandbox`), seulement au pont `window.fintrackDesktop` de `preload.cjs`.
+- Connexion Google : navigateur du système, retour par `fintrack://auth/callback` (enregistré par l'appli), PKCE (`platform=desktop`).
+- Liens externes : toujours dans le navigateur du système.
+- Version : champ `version` de `desktop/package.json` (à garder aligné avec `frontend/package.json`). L'appli n'est pas signée : au premier lancement, clic droit → *Ouvrir*.
+
+---
+
+## 📴 Mode hors ligne (web, Android, macOS)
+
+Le code est dans `frontend/src/lib/offline/`, branché sur le client axios (`api`) : aucune page n'a eu besoin d'être modifiée.
+
+- **Consultation** : chaque réponse GET est copiée dans IndexedDB et resservie sans réseau. Les listes des formulaires (comptes, caisses, catégories, configuration, taux) sont préchargées à la connexion et à chaque retour du réseau.
+- **Saisie** : dépenses, revenus et saisie rapide (création), et modification ou suppression de dépenses et de revenus, sont mises en file d'attente hors ligne (réponse « 202, enregistrée hors ligne »). Les autres actions (virements, comptes, dettes, paramètres…) sont refusées sans réseau avec un message clair.
+- **Synchronisation** : au retour du réseau (événement `online`, sonde de `/up` toutes les 15 s, retour au premier plan), la file est rejouée dans l'ordre de saisie, puis les pages sont rechargées.
+- **Sans doublon** : chaque écriture porte un en-tête `Idempotency-Key`. L'API (`EnsureIdempotentWrite`) mémorise la réponse 24 h par utilisateur et par clé, et une requête rejouée reçoit la même réponse (`Idempotent-Replayed: true`).
+- **Conflits** : une modification ou suppression différée porte la version vue (`X-Expected-Updated-At`). Si la ligne a changé entre-temps, l'API (`RejectStaleWrite`) répond 409 avec la version actuelle, et l'utilisateur choisit entre *Écraser* et *Abandonner*. Supprimer une ligne déjà supprimée est considéré comme réussi.
+- **Refus** : 422, 403 ou 404 placent l'opération dans « à revoir » : champs saisis corrigeables puis renvoyés, ou abandon. 401 (session expirée) et 5xx (incident) laissent la file intacte pour un nouvel essai.
+- **Confidentialité** : cache et file séparés par utilisateur. La déconnexion efface le cache, et les écritures en attente sont conservées jusqu'à la reconnexion de leur auteur.
+- **Web** : un service worker (`vite-plugin-pwa`) met l'appli elle-même en cache. Il n'est pas généré pour Android et macOS, qui embarquent déjà leurs fichiers.
+

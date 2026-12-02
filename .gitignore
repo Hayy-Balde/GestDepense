@@ -24,3 +24,7 @@ Thumbs.db
 # Dumps de base de données (données personnelles) : jamais dans git
 .db-transfer/
 *.dump
+
+# Config Android et macOS publiques (URL de l'API de production, aucun secret)
+!frontend/.env.android
+!frontend/.env.desktop

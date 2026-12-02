@@ -4,6 +4,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { AlertCircle } from "lucide-react";
 import type { User } from "@/types/auth";
 import { API_ORIGIN } from "@/services/api";
+import { takePkceVerifier } from "@/lib/native";
 
 /**
  * Retour de la connexion Google.
@@ -99,7 +100,8 @@ function apiPostExchange(code: string, signal: AbortSignal) {
   return fetch(`${API_ORIGIN}/api/auth/oauth/exchange`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ code }),
+    // Connexion depuis l'application native : preuve PKCE liée au code.
+    body: JSON.stringify({ code, code_verifier: takePkceVerifier() ?? undefined }),
     signal,
   }).then(async (response) => {
     if (!response.ok) throw new Error("exchange_failed");
