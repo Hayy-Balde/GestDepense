@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'Fin-Track'),
 
     /*
     |--------------------------------------------------------------------------
@@ -54,7 +54,10 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
-    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:12005'),
+
+    // Lien profond de l'application Android pour le retour de la connexion Google.
+    'mobile_callback_url' => env('MOBILE_CALLBACK_URL', 'fintrack://auth/callback'),
 
     /*
     |--------------------------------------------------------------------------
