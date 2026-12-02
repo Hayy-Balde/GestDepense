@@ -1,7 +1,7 @@
 {
   "name": "fin-track-desktop",
   "productName": "Fin-Track",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Fin-Track pour macOS : le frontend React empaqueté avec Electron.",
   "private": true,
   "main": "main.cjs",
