@@ -29,6 +29,7 @@ const DebtsPage         = React.lazy(() => import("./pages/DebtsPage"));
 const InvoicesPage      = React.lazy(() => import("./pages/InvoicesPage"));
 const AnalyticsPage     = React.lazy(() => import("./pages/AnalyticsPage"));
 const SettingsPage      = React.lazy(() => import("./pages/SettingsPage"));
+const AdminPage         = React.lazy(() => import("./pages/AdminPage"));
 const NotFoundPage      = React.lazy(() => import("./pages/NotFoundPage"));
 const OnboardingPage    = React.lazy(() => import("./pages/OnboardingPage"));
 const ErrorPage         = React.lazy(() => import("./pages/ErrorPage"));
@@ -177,6 +178,10 @@ const router = createBrowserRouter([
       {
         path: "parametres",
         element: <React.Suspense fallback={<Fallback />}><SettingsPage /></React.Suspense>,
+      },
+      {
+        path: "administration",
+        element: <React.Suspense fallback={<Fallback />}><AdminPage /></React.Suspense>,
       },
       // Configuration
       {

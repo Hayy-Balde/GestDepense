@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   LayoutDashboard, ArrowDownCircle, ArrowUpCircle, Calculator, Plus, X,
   Wallet, FolderOpen, History, ArrowRightLeft, FileSpreadsheet, PiggyBank,
-  RefreshCw, HandCoins, Receipt, BarChart3, Settings, Lock, LogOut, Settings2, ListPlus,
+  RefreshCw, HandCoins, Receipt, BarChart3, Settings, Lock, LogOut, Settings2, ListPlus, ShieldCheck,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/authStore'
@@ -36,7 +36,10 @@ const extraItems = [
 export function MobileNav() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { logout } = useAuthStore()
+  const { logout, user } = useAuthStore()
+  const sheetItems = user?.is_admin
+    ? [...extraItems, { path: '/administration', label: 'Administration', icon: ShieldCheck }]
+    : extraItems
   const [plusOpen, setPlusOpen] = useState(false)
 
   useEffect(() => {
@@ -79,7 +82,7 @@ export function MobileNav() {
             </div>
 
             <div className="px-3 pt-3 pb-2 grid grid-cols-3 gap-2">
-              {extraItems.map((item) => {
+              {sheetItems.map((item) => {
                 const active = isActive(item.path)
                 return (
                   <button

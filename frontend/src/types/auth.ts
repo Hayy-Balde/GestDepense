@@ -16,6 +16,8 @@ export interface User {
   /** Fin (ou abandon) du tutoriel de première connexion ; null = à proposer. */
   onboarded_at: string | null
   two_factor_enabled: boolean
+  /** Accès à l'espace d'administration (vérifié aussi par l'API). */
+  is_admin?: boolean
   created_at: string
   updated_at: string
 }
