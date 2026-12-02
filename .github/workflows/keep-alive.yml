@@ -2,8 +2,8 @@ name: Keep-alive Render
 
 # Appelle /health toutes les 10 min pour empêcher la mise en veille du service
 # Render (offre gratuite : veille après 15 min d'inactivité).
-# Configurer l'URL dans Settings → Secrets and variables → Actions → Variables :
-#   RENDER_URL = https://<votre-service>.onrender.com
+# URL par défaut : celle de backend/render.yaml. Pour en changer, définir la
+# variable de dépôt RENDER_URL (Settings → Secrets and variables → Actions).
 on:
   schedule:
     - cron: "*/10 * * * *"
@@ -20,7 +20,6 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 6
-    if: ${{ vars.RENDER_URL != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,5 +27,5 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Ping Render
         env:
-          RENDER_URL: ${{ vars.RENDER_URL }}
+          RENDER_URL: ${{ vars.RENDER_URL || 'https://gestdepense-api.onrender.com' }}
         run: bash deploy/keep-alive.sh
