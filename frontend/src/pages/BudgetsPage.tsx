@@ -25,6 +25,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../co
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
 import { CoinRing } from '../components/ui/coin-ring'
+import { useBudgetVersionStore } from '@/hooks/useMonthBudgetUsage'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 import { Separator } from '../components/ui/separator'
@@ -65,6 +66,7 @@ export default function BudgetsPage() {
   const categoryKeys = Object.keys(expenseCategories)
 
   const [byCategory, setByCategory] = useState<BudgetByCategory>(EMPTY_BY_CATEGORY)
+  const bumpBudgetVersion = useBudgetVersionStore((s) => s.bump)
   const [budget, setBudget] = useState<Budget | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -189,6 +191,7 @@ export default function BudgetsPage() {
       .then(([byCatRes, budgetRes]) => {
         setByCategory(byCatRes.data || EMPTY_BY_CATEGORY)
         setBudget(budgetRes.data || null)
+        bumpBudgetVersion()
       })
       .catch(() => {
         setByCategory(EMPTY_BY_CATEGORY)

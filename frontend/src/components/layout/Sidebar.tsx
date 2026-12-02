@@ -12,6 +12,7 @@ import { useUIStore } from '@/stores/uiStore'
 import { useAuthStore } from '@/stores/authStore'
 import { authService } from '@/services/auth'
 import { CoinMark } from '@/components/ui/coin-ring'
+import { useMonthBudgetUsage } from '@/hooks/useMonthBudgetUsage'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -56,6 +57,7 @@ export function Sidebar() {
   // Révoquer le jeton côté serveur avant de vider l'état local (comme MobileNav).
   const handleLogout = () => { authService.logout().catch(() => undefined).finally(logout) }
   const location = useLocation()
+  const budgetUsage = useMonthBudgetUsage()
   const [configOpen, setConfigOpen] = useState(() =>
     location.pathname.startsWith('/configuration'),
   )
@@ -88,7 +90,15 @@ export function Sidebar() {
       >
         {/* Logo */}
         <div className="flex items-center gap-3 px-4 h-16 border-b border-border">
-          <CoinMark size={36} className="shrink-0" />
+          <NavLink
+            to="/budgets"
+            onClick={() => setMobileMenuOpen(false)}
+            title={budgetUsage === null ? 'Budgets' : `Budget du mois : ${budgetUsage} % consommé`}
+            aria-label={budgetUsage === null ? 'Budgets' : `Budget du mois : ${budgetUsage} % consommé`}
+            className="shrink-0 rounded-full"
+          >
+            <CoinMark size={40} value={budgetUsage} label={`Budget du mois : ${budgetUsage} % consommé`} />
+          </NavLink>
           {!sidebarCollapsed && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col">
               <span className="font-extrabold text-[17px] tracking-tight">Fin-Track</span>

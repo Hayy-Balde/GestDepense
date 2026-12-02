@@ -58,15 +58,46 @@ export function CoinRing({
   )
 }
 
-/** Logo Fin-Track : la pièce, décorative (le nom est écrit à côté). */
-export function CoinMark({ size = 36, className }: { size?: number; className?: string }) {
+/**
+ * Logo Fin-Track : la pièce. Sans `value`, elle est décorative (le nom est
+ * écrit à côté). Avec `value`, l'arc et le chiffre central montrent la
+ * consommation du budget du mois, avec les seuils 70 / 90 % de la page Budgets.
+ */
+export function CoinMark({ size = 36, className, value, label }: {
+  size?: number
+  className?: string
+  /** Pourcentage consommé (peut dépasser 100). */
+  value?: number | null
+  /** Libellé accessible, requis dès que `value` est fourni. */
+  label?: string
+}) {
+  const id = useId()
+  const circumference = 2 * Math.PI * 84
+  const hasValue = value !== undefined && value !== null && Number.isFinite(value)
+  const pct = hasValue ? Math.max(0, Math.round(value)) : null
+  const arc = pct === null ? 70 : Math.min(100, pct)
+  const colour = pct === null ? 'var(--primary)' : TONE_VAR[coinTone(arc)]
+
   return (
-    <svg width={size} height={size} viewBox="0 0 220 220" aria-hidden="true" className={className}>
+    <svg
+      width={size} height={size} viewBox="0 0 220 220" className={className}
+      {...(pct === null ? { 'aria-hidden': true } : { role: 'img', 'aria-labelledby': id })}
+    >
+      {pct !== null && <title id={id}>{label ?? `${pct} %`}</title>}
       <circle cx="110" cy="110" r="104" fill="var(--coin-face)" stroke="var(--coin-edge)" strokeWidth="10" strokeDasharray="7 7.6" />
       <circle cx="110" cy="110" r="84" fill="none" stroke="var(--coin-track)" strokeWidth="22" />
-      <circle cx="110" cy="110" r="84" fill="none" stroke="var(--primary)" strokeWidth="22" strokeLinecap="round"
-        strokeDasharray={`${2 * Math.PI * 84 * 0.7} ${2 * Math.PI * 84}`} transform="rotate(-90 110 110)" />
+      {arc > 0 && (
+        <circle cx="110" cy="110" r="84" fill="none" stroke={colour} strokeWidth="22" strokeLinecap="round"
+          strokeDasharray={`${(circumference * arc) / 100} ${circumference}`} transform="rotate(-90 110 110)"
+          className={pct === null ? undefined : 'coin-ring-arc'} />
+      )}
       <circle cx="110" cy="110" r="62" fill="var(--card)" />
+      {pct !== null && (
+        <text x="110" y="110" textAnchor="middle" dominantBaseline="central" fontWeight="800" fill="var(--foreground)"
+          fontSize={pct >= 100 ? 54 : 66}>
+          {pct}<tspan fontSize={pct >= 100 ? 34 : 40} dx="2">%</tspan>
+        </text>
+      )}
     </svg>
   )
 }
