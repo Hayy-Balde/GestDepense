@@ -8,7 +8,7 @@ import { useOfflineStore, type QueuedWrite } from './store'
 /** API simulée : `reachable = false` reproduit une coupure réseau. */
 const server = {
   reachable: true,
-  handler: (_config: InternalAxiosRequestConfig): { status: number; data: unknown } => ({ status: 200, data: {} }),
+  handler: (() => ({ status: 200, data: {} })) as (config: InternalAxiosRequestConfig) => { status: number; data: unknown },
   requests: [] as InternalAxiosRequestConfig[],
 }
 
