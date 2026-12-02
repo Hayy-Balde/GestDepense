@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AuthLayout } from "@/components/layout/AuthLayout";
 import { authService } from "@/services/auth";
+import { API_ORIGIN } from "@/services/api";
 import { useAuthStore } from "@/stores/authStore";
 import type { User } from "@/types/auth";
 
@@ -252,7 +253,7 @@ export default function LoginPage() {
       {/* Social buttons */}
       <div className="grid grid-cols-1 gap-3">
         <a
-          href={`${(import.meta.env.VITE_API_URL || 'http://localhost:12000/api/v1').replace(/\/api\/v1\/?$/, '')}/api/auth/google/redirect`}
+          href={`${API_ORIGIN}/api/auth/google/redirect`}
           className="flex items-center justify-center gap-2 h-11 rounded-full border border-[var(--border)] bg-[var(--card)] text-sm font-medium text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">

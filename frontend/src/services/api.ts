@@ -1,6 +1,14 @@
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:12000/api/v1";
+/**
+ * Origine de l'API, sans `/api/v1` ni `/` final : VITE_API_URL peut valoir
+ * `https://hote` ou `https://hote/api/v1`, les deux donnent le même résultat.
+ */
+export const API_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:12000")
+  .replace(/\/+$/, "")
+  .replace(/\/api\/v1$/, "");
+
+const API_URL = `${API_ORIGIN}/api/v1`;
 
 export const api = axios.create({
   baseURL: API_URL,
