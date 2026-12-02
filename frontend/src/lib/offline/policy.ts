@@ -8,8 +8,6 @@ export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
 const VERSIONED = ["expenses", "incomes"] as const;
 
 interface QueueRule {
-  pattern: RegExp;
-  methods: HttpMethod[];
   /** Libellé lisible de l'opération, affiché dans la liste des opérations en attente. */
   label: (method: HttpMethod, data: unknown) => string;
 }
@@ -17,7 +15,7 @@ interface QueueRule {
 function titleOf(data: unknown): string {
   if (data && typeof data === "object") {
     const d = data as Record<string, unknown>;
-    const name = d.title ?? d.description ?? d.source;
+    const name = d.title ?? d.description ?? d.source ?? d.name ?? d.label;
     const amount = d.amount;
     const parts = [typeof name === "string" ? name : null, amount != null ? String(amount) : null].filter(Boolean);
     if (parts.length) return ` « ${parts.join(" · ")} »`;
@@ -33,45 +31,89 @@ const VERBS: Record<HttpMethod, string> = {
   delete: "Suppression",
 };
 
+/** Ressources gérées hors ligne : libellés et clé de l'objet dans les réponses. */
+export const RESOURCES: Record<string, { one: string; created: string; key: string }> = {
+  expenses: { one: "d'une dépense", created: "Nouvelle dépense", key: "expense" },
+  incomes: { one: "d'un revenu", created: "Nouveau revenu", key: "income" },
+  accounts: { one: "d'un compte", created: "Nouveau compte", key: "account" },
+  caisses: { one: "d'une caisse", created: "Nouvelle caisse", key: "caisse" },
+  savings: { one: "d'une épargne", created: "Nouvelle épargne", key: "saving" },
+  debts: { one: "d'une dette", created: "Nouvelle dette", key: "debt" },
+  subscriptions: { one: "d'un abonnement", created: "Nouvel abonnement", key: "subscription" },
+  invoices: { one: "d'une facture", created: "Nouvelle facture", key: "invoice" },
+  categories: { one: "d'une catégorie", created: "Nouvelle catégorie", key: "category" },
+  budgets: { one: "d'un budget", created: "Budget", key: "budget" },
+};
+
+/** Actions sur une ligne (`/accounts/{id}/transfer`…) acceptées hors ligne. */
+const ACTIONS: Record<string, { methods: HttpMethod[]; label: string }> = {
+  "accounts/apport": { methods: ["post"], label: "Apport sur un compte" },
+  "accounts/regulate": { methods: ["post"], label: "Régularisation d'un compte" },
+  "accounts/transfer": { methods: ["post"], label: "Virement depuis un compte" },
+  "caisses/fund": { methods: ["post"], label: "Alimentation d'une caisse" },
+  "caisses/close": { methods: ["post"], label: "Clôture d'une caisse" },
+  "caisses/transfer": { methods: ["post"], label: "Virement depuis une caisse" },
+  "savings/deposit": { methods: ["post"], label: "Dépôt sur une épargne" },
+  "savings/withdraw": { methods: ["post"], label: "Retrait d'une épargne" },
+  "debts/payments": { methods: ["post"], label: "Remboursement d'une dette" },
+  "invoices/payments": { methods: ["post"], label: "Paiement d'une facture" },
+  "subscriptions/pay": { methods: ["post"], label: "Paiement d'un abonnement" },
+  "subscriptions/toggle": { methods: ["put"], label: "Pause ou reprise d'un abonnement" },
+  "notifications/read": { methods: ["put"], label: "Notification lue" },
+};
+
+/** Ressources dont on ne crée pas de ligne (pas de suppression ni modification unitaire). */
+const NO_ROW = new Set(["budgets"]);
+
 /**
- * Écritures acceptées hors ligne : la saisie d'opérations (dépenses, revenus,
- * saisie rapide), leur modification et leur suppression. Les autres
- * (virements, comptes, dettes, paramètres…) touchent des soldes ou des
- * réglages qu'on ne peut pas valider sans le serveur : elles sont refusées
- * hors ligne avec un message clair.
+ * Écritures acceptées hors ligne : la saisie et la gestion courante (dépenses,
+ * revenus, comptes, caisses, épargnes, dettes, abonnements, factures,
+ * catégories, budgets, préférences). Restent refusées hors ligne, avec un
+ * message clair, les actions de sécurité ou irréversibles qui exigent le
+ * serveur : mot de passe, double authentification, sessions, photo de
+ * profil, suppression du compte, restauration des catégories, paramétrage
+ * des listes de référence.
  */
-const RULES: QueueRule[] = [
-  {
-    pattern: /^\/?expenses$/,
-    methods: ["post"],
-    label: (_m, d) => `Nouvelle dépense${titleOf(d)}`,
-  },
-  {
-    pattern: /^\/?incomes$/,
-    methods: ["post"],
-    label: (_m, d) => `Nouveau revenu${titleOf(d)}`,
-  },
-  {
-    pattern: /^\/?quick-entries$/,
-    methods: ["post"],
-    label: (_m, d) => {
-      const n = Array.isArray((d as { entries?: unknown[] } | null)?.entries)
-        ? (d as { entries: unknown[] }).entries.length
-        : null;
-      return n ? `Saisie rapide (${n} ligne${n > 1 ? "s" : ""})` : "Saisie rapide";
-    },
-  },
-  {
-    pattern: /^\/?expenses\/[^/]+$/,
-    methods: ["put", "patch", "delete"],
-    label: (m, d) => `${VERBS[m]} d'une dépense${titleOf(d)}`,
-  },
-  {
-    pattern: /^\/?incomes\/[^/]+$/,
-    methods: ["put", "patch", "delete"],
-    label: (m, d) => `${VERBS[m]} d'un revenu${titleOf(d)}`,
-  },
-];
+export function queueRuleFor(method: HttpMethod, url: string | undefined): QueueRule | null {
+  if (method === "get") return null;
+  const path = normalizePath(url);
+  if (method === "post" && /^\/quick-entries$/.test(path)) {
+    return {
+      label: (_m, d) => {
+        const n = Array.isArray((d as { entries?: unknown[] } | null)?.entries)
+          ? (d as { entries: unknown[] }).entries.length
+          : null;
+        return n ? `Saisie rapide (${n} ligne${n > 1 ? "s" : ""})` : "Saisie rapide";
+      },
+    };
+  }
+  if (method === "put" && /^\/auth\/(preferences|profile)$/.test(path)) {
+    return { label: () => "Mise à jour du profil" };
+  }
+
+  const [resource, id, action, extra] = path.slice(1).split("/");
+  if (!resource || extra !== undefined) return null;
+  if (action) {
+    const rule = ACTIONS[`${resource}/${action}`];
+    if (!rule || !id || !rule.methods.includes(method)) return null;
+    return { label: (_m, d) => `${rule.label}${titleOf(d)}` };
+  }
+  const meta = RESOURCES[resource];
+  if (!meta) return null;
+  if (!id) {
+    if (method !== "post") return null;
+    return { label: (_m, d) => `${meta.created}${titleOf(d)}` };
+  }
+  if (NO_ROW.has(resource) || !["put", "patch", "delete"].includes(method)) return null;
+  return { label: (m, d) => `${VERBS[m]} ${meta.one}${titleOf(d)}` };
+}
+
+/** Création d'une ligne (`POST /expenses`) : renvoie la ressource. */
+export function creationTarget(method: HttpMethod, url: string | undefined): string | null {
+  if (method !== "post") return null;
+  const resource = normalizePath(url).match(/^\/([^/]+)$/)?.[1];
+  return resource && RESOURCES[resource] && !NO_ROW.has(resource) ? resource : null;
+}
 
 /** Chemin relatif à `/api/v1`, sans query string. */
 export function normalizePath(url: string | undefined): string {
@@ -81,11 +123,6 @@ export function normalizePath(url: string | undefined): string {
   if (v1 >= 0) path = path.slice(v1 + "/api/v1".length);
   path = path.split("?")[0]?.split("#")[0] ?? "";
   return path.startsWith("/") ? path : `/${path}`;
-}
-
-export function queueRuleFor(method: HttpMethod, url: string | undefined): QueueRule | null {
-  const path = normalizePath(url);
-  return RULES.find((r) => r.methods.includes(method) && r.pattern.test(path)) ?? null;
 }
 
 /** Sérialisation stable des paramètres (ordre des clés indifférent). */

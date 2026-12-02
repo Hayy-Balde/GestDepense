@@ -1,3 +1,4 @@
+import { PendingBadge } from '@/components/offline/PendingBadge'
 import { useEffect, useState } from 'react'
 import { useProfileCurrency } from '@/hooks/useProfileCurrency'
 import { useForm, useWatch } from 'react-hook-form'
@@ -345,6 +346,7 @@ export default function IncomesPage() {
                       <p className="text-sm font-semibold text-[var(--foreground)] truncate">
                         {income.title}
                       </p>
+                      <PendingBadge row={income} />
                       <Badge variant="outline" className="shrink-0">
                         {income.category?.name || 'Autre'}
                       </Badge>

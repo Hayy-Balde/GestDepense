@@ -24,6 +24,8 @@ export interface QueuedWrite {
   idempotencyKey: string;
   /** `updated_at` de la version vue au moment de la saisie (PUT/DELETE). */
   expectedUpdatedAt?: string;
+  /** Identifiant provisoire de la ligne créée (`offline-…`), remplacé par le vrai à l'envoi. */
+  tempId?: string;
   createdAt: string;
   attempts: number;
   status: QueuedStatus;
@@ -42,12 +44,17 @@ interface OfflineState {
   syncVersion: number;
   /** Session expirée pendant une synchronisation. */
   authRequired: boolean;
+  /** Dernier téléchargement complet des données de l'utilisateur. */
+  downloadedAt: string | null;
+  /** Téléchargement complet en cours. */
+  downloading: boolean;
   setOnline: (online: boolean) => void;
   setQueue: (queue: QueuedWrite[]) => void;
   setSyncing: (syncing: boolean) => void;
   noteCacheServed: (savedAt: string) => void;
   markSynced: (changed: boolean) => void;
   setAuthRequired: (value: boolean) => void;
+  setDownload: (patch: { downloadedAt?: string | null; downloading?: boolean }) => void;
 }
 
 export const useOfflineStore = create<OfflineState>((set) => ({
@@ -58,6 +65,8 @@ export const useOfflineStore = create<OfflineState>((set) => ({
   lastSyncAt: null,
   syncVersion: 0,
   authRequired: false,
+  downloadedAt: null,
+  downloading: false,
   setOnline: (online) =>
     set((s) => (s.online === online ? s : { online, servedFromCacheAt: online ? null : s.servedFromCacheAt })),
   setQueue: (queue) => set({ queue }),
@@ -72,4 +81,5 @@ export const useOfflineStore = create<OfflineState>((set) => ({
       syncVersion: changed ? s.syncVersion + 1 : s.syncVersion,
     })),
   setAuthRequired: (authRequired) => set({ authRequired }),
+  setDownload: (patch) => set(patch),
 }));

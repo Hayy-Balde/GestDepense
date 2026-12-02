@@ -24,7 +24,7 @@ function formatDate(iso: string): string {
  * abandonnée : rien n'est supprimé sans action de l'utilisateur.
  */
 export function OfflineStatus() {
-  const { online, syncing, queue, servedFromCacheAt, authRequired } = useOfflineStore()
+  const { online, syncing, queue, servedFromCacheAt, authRequired, downloadedAt } = useOfflineStore()
   const [open, setOpen] = useState(false)
   const toast = useToastStore()
 
@@ -94,11 +94,21 @@ export function OfflineStatus() {
             <DialogDescription>
               {online
                 ? 'Les opérations saisies sans connexion sont envoyées dans leur ordre de saisie.'
-                : servedFromCacheAt
-                  ? `Données affichées : copie du ${formatDate(servedFromCacheAt)}. Les dépenses, revenus et saisies rapides restent possibles et seront envoyés au retour du réseau.`
-                  : 'Les dépenses, revenus et saisies rapides restent possibles et seront envoyés au retour du réseau.'}
+                : `Vous pouvez continuer à utiliser l'application : vos saisies sont gardées sur cet appareil et envoyées au retour du réseau. ${
+                    downloadedAt || servedFromCacheAt
+                      ? `Données téléchargées le ${formatDate((downloadedAt ?? servedFromCacheAt)!)}.`
+                      : ''
+                  }`}
             </DialogDescription>
           </DialogHeader>
+
+          {!online && (
+            <p className="rounded-xl bg-muted px-4 py-3 text-xs text-muted-foreground">
+              Listes et soldes tiennent compte de vos saisies en attente. Les statistiques, tableaux de bord et
+              rapports restent ceux du dernier téléchargement. Mot de passe, double authentification, sessions et
+              photo de profil demandent une connexion.
+            </p>
+          )}
 
           {authRequired && (
             <p className="rounded-xl bg-[var(--warning-bg)] px-4 py-3 text-sm text-[var(--warning-foreground)]">

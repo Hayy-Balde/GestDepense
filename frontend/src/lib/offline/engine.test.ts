@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
 import axios, { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { discardWrite, flushQueue, installOffline, refreshQueue, retryWrite, setOfflineUser, warmCache } from './engine'
-import { idbAll, idbDelete } from './idb'
+import { discardWrite, flushQueue, installOffline, refreshQueue, retryWrite, setOfflineUser, syncAll, warmCache } from './engine'
+import { idbAll, idbDelete, idbDeletePrefix } from './idb'
 import { useOfflineStore, type QueuedWrite } from './store'
 
 /** API simulée : `reachable = false` reproduit une coupure réseau. */
@@ -33,6 +33,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   for (const w of await idbAll<QueuedWrite>('queue')) await idbDelete('queue', w.id)
+  await idbDeletePrefix('cache', '')
   localStorage.setItem('auth_token', 'jeton')
   setOfflineUser('u1')
   server.reachable = true
@@ -49,14 +50,14 @@ const lastWrite = () => writes()[writes().length - 1]!
 
 describe('lecture hors ligne', () => {
   it('renvoie la dernière copie quand le réseau tombe', async () => {
-    server.handler = () => ({ status: 200, data: { data: [{ id: 'e1', title: 'Pain' }] } })
-    await api.get('/expenses', { params: { month: 12, year: 2026 } })
+    server.handler = () => ({ status: 200, data: { summary: 'déc.' } })
+    await api.get('/dashboard', { params: { month: 12, year: 2026 } })
     await new Promise((r) => setTimeout(r, 20))
 
     server.reachable = false
-    const res = await api.get('/expenses', { params: { year: 2026, month: 12 } })
+    const res = await api.get('/dashboard', { params: { year: 2026, month: 12 } })
 
-    expect(res.data).toEqual({ data: [{ id: 'e1', title: 'Pain' }] })
+    expect(res.data).toEqual({ summary: 'déc.' })
     expect(res.headers['x-fintrack-offline']).toBe('cache')
     expect(useOfflineStore.getState().online).toBe(false)
   })
@@ -192,9 +193,9 @@ describe('saisie hors ligne puis synchronisation', () => {
 })
 
 describe('actions non disponibles hors ligne', () => {
-  it('refuse un virement sans réseau avec un message clair', async () => {
+  it('refuse un changement de mot de passe sans réseau avec un message clair', async () => {
     server.reachable = false
-    await expect(api.post('/accounts/a1/transfer', { amount: 10 })).rejects.toMatchObject({
+    await expect(api.put('/auth/password', { password: 'x' })).rejects.toMatchObject({
       response: { status: 503, data: { code: 'offline' } },
     })
     expect(useOfflineStore.getState().queue).toHaveLength(0)
@@ -206,5 +207,110 @@ describe('actions non disponibles hors ligne', () => {
     setOfflineUser('u2')
     await refreshQueue()
     expect(useOfflineStore.getState().queue).toHaveLength(0)
+  })
+})
+
+describe('utilisation complète hors ligne', () => {
+  /** API simulée avec des données : comptes, catégories et 12 mois de dépenses. */
+  const seed = (config: InternalAxiosRequestConfig) => {
+    const url = config.url ?? ''
+    if (url === '/accounts') return { status: 200, data: [{ id: 'a1', name: 'Banque', balance: '1000.00', currency_code: 'GNF' }] }
+    if (url === '/categories') return { status: 200, data: [{ id: 'c1', name: 'Transport', type: 'expense' }] }
+    if (url === '/expenses') {
+      return {
+        status: 200,
+        data: {
+          data: [
+            { id: 'e1', title: 'Pain', amount: '5.00', date: '2026-12-01', category_id: 'c1', updated_at: '2026-12-01T08:00:00Z' },
+            { id: 'e2', title: 'Loyer', amount: '300.00', date: '2026-11-03', category_id: 'c1', updated_at: '2026-11-03T08:00:00Z' },
+          ],
+          current_page: 1,
+          last_page: 1,
+        },
+      }
+    }
+    return { status: 200, data: [] }
+  }
+
+  async function downloadThenCut() {
+    server.handler = seed
+    await syncAll(true)
+    server.reachable = false
+    useOfflineStore.setState({ online: false })
+  }
+
+  it('télécharge tout à la connexion, y compris les mois jamais ouverts', async () => {
+    await downloadThenCut()
+    const nov = await api.get('/expenses', { params: { month: 11, year: 2026, page: 1 } })
+    expect(nov.data.data.map((e: { id: string }) => e.id)).toEqual(['e2'])
+    expect(nov.data.total).toBe(1)
+    expect(useOfflineStore.getState().downloadedAt).not.toBeNull()
+  })
+
+  it('montre la saisie hors ligne dans la liste et ajuste le solde du compte', async () => {
+    await downloadThenCut()
+    await api.post('/expenses', { title: 'Taxi', amount: 50, date: '2026-12-02', account_id: 'a1', category_id: 'c1', currency_code: 'GNF' })
+
+    const list = await api.get('/expenses', { params: { month: 12, year: 2026, page: 1 } })
+    expect(list.data.data.map((e: { title: string }) => e.title)).toEqual(['Taxi', 'Pain'])
+    expect(list.data.data[0]._offline).toBe(true)
+    expect(list.data.data[0].category).toMatchObject({ name: 'Transport' })
+
+    const accounts = await api.get('/accounts')
+    expect(accounts.data[0].balance).toBe('950.00')
+  })
+
+  it('accepte hors ligne les opérations sur les comptes, épargnes et dettes', async () => {
+    await downloadThenCut()
+    await api.post('/accounts/a1/apport', { amount: 200 })
+    await api.post('/debts', { name: 'Prêt Awa', amount: 100 })
+    expect(useOfflineStore.getState().queue.map((w) => w.label)).toEqual([
+      'Apport sur un compte « 200 »',
+      'Nouvelle dette « Prêt Awa · 100 »',
+    ])
+    const accounts = await api.get('/accounts')
+    expect(accounts.data[0].balance).toBe('1200.00')
+  })
+
+  it('remplace l’identifiant provisoire d’un compte créé hors ligne à l’envoi', async () => {
+    await downloadThenCut()
+    const created = await api.post('/accounts', { name: 'Mobile money', balance: 0 })
+    const tempId = created.data.account.id as string
+    expect(tempId.startsWith('offline-')).toBe(true)
+    await api.post('/expenses', { title: 'Crédit', amount: 10, account_id: tempId })
+    await api.post(`/accounts/${tempId}/apport`, { amount: 30 })
+
+    server.reachable = true
+    server.handler = (config) =>
+      config.url === '/accounts' && config.method === 'post'
+        ? { status: 201, data: { account: { id: 'a-real' } } }
+        : { status: 201, data: {} }
+    await flushQueue()
+
+    const sent = writes()
+    expect(sent.map((r) => r.url)).toEqual(['/accounts', '/expenses', '/accounts/a-real/apport'])
+    expect(JSON.parse(sent[1]!.data as string).account_id).toBe('a-real')
+  })
+
+  it('corrige ou annule une création encore en attente sans l’envoyer deux fois', async () => {
+    await downloadThenCut()
+    const created = await api.post('/expenses', { title: 'Café', amount: 2, date: '2026-12-02' })
+    const tempId = created.data.expense.id as string
+
+    await api.put(`/expenses/${tempId}`, { title: 'Café', amount: 3, date: '2026-12-02' })
+    let queue = useOfflineStore.getState().queue
+    expect(queue).toHaveLength(1)
+    expect(queue[0]!.data).toMatchObject({ amount: 3 })
+
+    await api.delete(`/expenses/${tempId}`)
+    queue = useOfflineStore.getState().queue
+    expect(queue).toHaveLength(0)
+  })
+
+  it('efface les données locales à la déconnexion', async () => {
+    await downloadThenCut()
+    const { clearOfflineCache } = await import('./engine')
+    await clearOfflineCache('u1')
+    await expect(api.get('/expenses', { params: { month: 11, year: 2026 } })).rejects.toBeTruthy()
   })
 })

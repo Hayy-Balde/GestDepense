@@ -1,3 +1,4 @@
+import { PendingBadge } from '@/components/offline/PendingBadge'
 import { useEffect, useState } from 'react'
 import { expenseService, accountService, categoryService } from '../../services/api'
 import { Expense } from '../../types/expense'
@@ -266,7 +267,7 @@ export default function ExpenseList() {
                               <TrendingDown className="w-4 h-4" />
                             </div>
                             <div>
-                              <div className="text-sm font-semibold text-[var(--foreground)]">{expense.title}</div>
+                              <div className="text-sm font-semibold text-[var(--foreground)]">{expense.title}<PendingBadge row={expense} /></div>
                               <div className="flex items-center space-x-2 mt-0.5 text-xs text-[var(--muted-foreground)]">
                                 <span>{new Date(expense.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                                 {expense.description && (
