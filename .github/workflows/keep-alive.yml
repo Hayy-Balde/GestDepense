@@ -1,17 +1,27 @@
 name: Keep-alive Render
 
-# Appelle /health toutes les 10 min pour empêcher la mise en veille du service
-# Render (offre gratuite : veille après 15 min d'inactivité).
+# Empêche la mise en veille du service Render (offre gratuite : veille après
+# 15 min d'inactivité) en appelant /health toutes les 5 min.
+#
+# GitHub ne garantit pas les tâches planifiées : un cron « toutes les 10 min »
+# n'était lancé que 2 ou 3 fois par jour. Chaque exécution reste donc active
+# près de 6 h (limite d'un job) en appelant le service en boucle, et le cron
+# ne sert plus qu'à relancer la boucle : il suffit qu'un déclenchement sur
+# plusieurs ait lieu. Dépôt public : ces minutes d'Actions sont gratuites.
+#
 # URL par défaut : celle de backend/render.yaml. Pour en changer, définir la
 # variable de dépôt RENDER_URL (Settings → Secrets and variables → Actions).
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 
+# Une seule boucle à la fois. Un nouveau déclenchement attend la fin de la
+# boucle en cours au lieu de l'interrompre (GitHub ne garde qu'une exécution
+# en attente : les déclenchements suivants la remplacent).
 concurrency:
   group: keep-alive
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -19,13 +29,15 @@ permissions:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           sparse-checkout: deploy/keep-alive.sh
           sparse-checkout-cone-mode: false
-      - name: Ping Render
+      - name: Ping Render toutes les 5 min pendant ~5 h 45
         env:
           RENDER_URL: ${{ vars.RENDER_URL || 'https://gestdepense-api.onrender.com' }}
+          DURATION_MIN: "345"
+          INTERVAL_SEC: "300"
         run: bash deploy/keep-alive.sh
