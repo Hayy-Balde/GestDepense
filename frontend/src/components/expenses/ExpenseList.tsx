@@ -5,6 +5,7 @@ import { Expense } from '../../types/expense'
 import { Account } from '../../types/account'
 import { Category } from '../../types/index'
 import { iconEmoji } from '../../lib/iconMap'
+import { formatDate } from '../../lib/formatters'
 import { 
   Search, 
   Trash2, 
@@ -395,7 +396,10 @@ export default function ExpenseList() {
         title="Supprimer cette dépense ?"
         description={
           deletingExpense
-            ? `« ${deletingExpense.description} » de ${Number(deletingExpense.amount).toLocaleString('fr-FR')} ${deletingExpense.currency_code} sera définitivement supprimée.`
+            ? `« ${deletingExpense.title || deletingExpense.description || 'Dépense sans titre'} » du ${
+                // Date seule (AAAA-MM-JJ) lue en heure locale, pour ne pas afficher la veille.
+                formatDate(`${String(deletingExpense.date).slice(0, 10)}T00:00:00`)
+              }, de ${Number(deletingExpense.amount).toLocaleString('fr-FR')} ${deletingExpense.currency_code}, sera définitivement supprimée.`
             : undefined
         }
         loading={deletingId === confirmDeleteId}
