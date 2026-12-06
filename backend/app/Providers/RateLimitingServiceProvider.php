@@ -35,8 +35,11 @@ class RateLimitingServiceProvider extends ServiceProvider
 
         // Quota global de l'API. Un utilisateur authentifié est plafonné
         // individuellement : le trafic d'un autre ne peut pas le bloquer.
+        // 300/min : le téléchargement hors ligne fait ~60 lectures à la
+        // connexion et au retour du réseau, une fois par onglet ouvert ; à
+        // 120, deux onglets suffisaient à bloquer les pages (429).
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(120)->by($this->throttleKey($request));
+            return Limit::perMinute(300)->by($this->throttleKey($request));
         });
 
         // Opérations sensibles (mot de passe, 2FA, suppression de compte) :

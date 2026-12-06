@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import axios, { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { discardWrite, flushQueue, installOffline, refreshQueue, retryWrite, setOfflineUser, syncAll, warmCache } from './engine'
+import { discardWrite, flushQueue, installOffline, isLocalHost, refreshQueue, retryWrite, setOfflineUser, syncAll, warmCache } from './engine'
 import { idbAll, idbDelete, idbDeletePrefix } from './idb'
 import { useOfflineStore, type QueuedWrite } from './store'
 
@@ -75,6 +75,25 @@ describe('lecture hors ligne', () => {
   it('échoue normalement sans copie locale', async () => {
     server.reachable = false
     await expect(api.get('/jamais-vu')).rejects.toMatchObject({ code: AxiosError.ERR_NETWORK })
+  })
+
+  it('affiche la dernière copie quand l’API refuse pour quota (429), sans passer hors ligne', async () => {
+    server.handler = () => ({ status: 200, data: { summary: 'déc.' } })
+    await api.get('/dashboard', { params: { month: 12, year: 2026 } })
+    await new Promise((r) => setTimeout(r, 20))
+
+    server.handler = () => ({ status: 429, data: { message: 'Too Many Attempts.' } })
+    const res = await api.get('/dashboard', { params: { month: 12, year: 2026 } })
+
+    expect(res.data).toEqual({ summary: 'déc.' })
+    expect(useOfflineStore.getState().online).toBe(true)
+  })
+
+  it('arrête le préchargement dès le premier refus pour quota (429)', async () => {
+    server.handler = () => ({ status: 429, data: {} })
+    await warmCache(true)
+    // 4 requêtes en parallèle au plus : chacune s'arrête à son premier 429.
+    expect(server.requests.length).toBeLessThanOrEqual(4)
   })
 })
 
@@ -312,5 +331,16 @@ describe('utilisation complète hors ligne', () => {
     const { clearOfflineCache } = await import('./engine')
     await clearOfflineCache('u1')
     await expect(api.get('/expenses', { params: { month: 11, year: 2026 } })).rejects.toBeTruthy()
+  })
+})
+
+describe('API locale', () => {
+  it('reconnaît les hôtes joignables sans réseau', () => {
+    expect(isLocalHost('http://api.fintrack.test/up')).toBe(true)
+    expect(isLocalHost('http://localhost:12000/up')).toBe(true)
+    expect(isLocalHost('http://127.0.0.1:12000/up')).toBe(true)
+    expect(isLocalHost('http://[::1]:12000/up')).toBe(true)
+    expect(isLocalHost('https://gestdepense-api.onrender.com/up')).toBe(false)
+    expect(isLocalHost('')).toBe(false)
   })
 })

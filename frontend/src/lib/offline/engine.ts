@@ -64,6 +64,8 @@ declare module "axios" {
   interface AxiosRequestConfig {
     /** `false` : contourne le mode hors ligne (utilisé par la synchronisation). */
     offline?: boolean;
+    /** Requête de préchargement : un refus pour quota (429) reste un échec. */
+    prefetch?: boolean;
   }
 }
 
@@ -77,6 +79,8 @@ const HISTORY_MONTHS = 12;
 /** Tableaux de bord et statistiques préchargés : mois courant et deux précédents. */
 const STATS_MONTHS = 3;
 const ANALYTICS_PERIODS = ["7d", "30d", "90d", "6m", "365d"];
+/** Après un refus pour quota (429), nouvel essai de téléchargement au bout d'une minute. */
+const RETRY_AFTER_THROTTLE_MS = 60_000;
 let lastFullSyncAt = 0;
 let fullSync: Promise<void> | null = null;
 
@@ -96,6 +100,12 @@ interface CachedResponse {
 
 let api: AxiosInstance | null = null;
 let pingUrl = "";
+/**
+ * API servie par cette machine (localhost, *.test…) : joignable même sans
+ * Wi-Fi, alors que `navigator.onLine` passe à false. On ne s'y fie donc pas
+ * et on tente toujours l'appel ; seul un vrai échec réseau bascule hors ligne.
+ */
+let apiIsLocal = false;
 let pingTimer: ReturnType<typeof setInterval> | null = null;
 let flushing: Promise<void> | null = null;
 
@@ -180,15 +190,21 @@ function historyStart(now: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
-async function runLimited<T>(items: T[], limit: number, task: (item: T) => Promise<unknown>): Promise<void> {
+async function runLimited<T>(items: T[], limit: number, task: (item: T) => Promise<unknown>): Promise<boolean> {
   let next = 0;
+  let throttled = false;
   const worker = async () => {
-    while (next < items.length) {
+    while (next < items.length && !throttled) {
       const item = items[next++] as T;
-      await task(item).catch(() => undefined);
+      await task(item).catch((error) => {
+        // Quota dépassé : on arrête le préchargement au lieu d'insister,
+        // pour laisser passer les requêtes des pages.
+        if (isRateLimited(error)) throttled = true;
+      });
     }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return !throttled;
 }
 
 /** Historique complet d'une ressource paginée, gardé comme copie locale de référence. */
@@ -225,7 +241,14 @@ export function syncAll(force = false): Promise<void> {
 
   fullSync = (async () => {
     const now = new Date();
-    await runLimited(prefetchRequests(now), 4, (r) => api!.get(r.path, { params: r.params }));
+    const complete = await runLimited(prefetchRequests(now), 4, (r) =>
+      api!.get(r.path, { params: r.params, prefetch: true }),
+    );
+    if (!complete) {
+      // Reprise au prochain cycle plutôt que dans 10 minutes.
+      lastFullSyncAt = Date.now() - FULL_SYNC_INTERVAL_MS + RETRY_AFTER_THROTTLE_MS;
+      return;
+    }
     if (!useOfflineStore.getState().online) return;
     const since = historyStart(now);
     await downloadHistory(userId, "expenses", since);
@@ -278,7 +301,30 @@ function isNetworkError(error: unknown): boolean {
 }
 
 function browserOffline(): boolean {
-  return typeof navigator !== "undefined" && navigator.onLine === false;
+  return !apiIsLocal && typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
+/** Hôte de développement ou de déploiement local, joignable sans réseau. */
+export function isLocalHost(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "[::1]" ||
+    host === "::1" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".test")
+  );
+}
+
+/** Quota de requêtes de l'API dépassé (429) : l'API répond, mais refuse pour l'instant. */
+function isRateLimited(error: unknown): boolean {
+  return (error as AxiosError)?.response?.status === 429;
 }
 
 /** Horodatage strictement croissant : l'ordre de rejeu suit l'ordre de saisie, même à la milliseconde près. */
@@ -524,6 +570,13 @@ function createAdapter(base: AxiosAdapter): AxiosAdapter {
         goOnline();
         return response;
       } catch (error) {
+        // Quota dépassé (429) : l'API est joignable, mais la page peut
+        // s'afficher avec la dernière copie plutôt qu'en erreur.
+        if (isRateLimited(error) && !config.prefetch) {
+          const cached = await fromCache(userId, config);
+          if (cached) return cached;
+          throw error;
+        }
         if (!isNetworkError(error)) throw error;
         goOffline();
         const cached = await offlineGet(userId, config);
@@ -707,11 +760,15 @@ export async function discardWrite(id: string): Promise<void> {
 export function installOffline(instance: AxiosInstance, options: { pingUrl: string }): void {
   api = instance;
   pingUrl = options.pingUrl;
+  apiIsLocal = isLocalHost(options.pingUrl);
   instance.defaults.adapter = createAdapter(getAdapter(instance.defaults.adapter ?? ["xhr", "http", "fetch"]));
 
   if (typeof window === "undefined") return;
   window.addEventListener("online", () => goOnline());
-  window.addEventListener("offline", () => goOffline());
+  // API locale : la perte du Wi-Fi ne la rend pas injoignable. Seul un vrai
+  // échec d'appel fera passer hors ligne.
+  if (apiIsLocal) useOfflineStore.getState().setOnline(true);
+  else window.addEventListener("offline", () => goOffline());
   // Retour au premier plan (mobile, Mac) : bonne occasion de synchroniser.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && !browserOffline()) void flushQueue();
