@@ -32,6 +32,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // Nouvelle session : l'horodatage d'inactivité de la session précédente
     // ne doit pas déclencher le verrouillage/déconnexion automatique.
     localStorage.setItem("ft_last_activity", String(Date.now()));
+    localStorage.removeItem("ft_session_locked");
     setOfflineUser(String(user.id));
     set({ user, token, isAuthenticated: true, isLoading: false });
   },
@@ -45,6 +46,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     setOfflineUser(null);
     localStorage.removeItem("auth_token");
     localStorage.removeItem("ft_last_activity");
+    localStorage.removeItem("ft_session_locked");
     set({ user: null, token: null, isAuthenticated: false, isLoading: false });
   },
   setLoading: (loading) => {

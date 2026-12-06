@@ -9,6 +9,8 @@ import { CoinMark } from "../ui/coin-ring";
 const IDLE_LOCK_MS = 5 * 60 * 1000;
 const IDLE_LOGOUT_MS = 20 * 60 * 1000;
 const STORAGE_KEY = "ft_last_activity";
+/** Verrou mémorisé : il survit à un rechargement de la page et vaut pour tous les onglets. */
+const LOCKED_KEY = "ft_session_locked";
 const CHECK_INTERVAL = 5000;
 
 function readLastActivity(): number {
@@ -16,9 +18,23 @@ function readLastActivity(): number {
   return Number.isFinite(stored) && stored > 0 ? stored : Date.now();
 }
 
+function storedLock(): boolean {
+  return localStorage.getItem(LOCKED_KEY) === "1";
+}
+
 export function LockScreen() {
   const logout = useAuthStore((s) => s.logout);
-  const [locked, setLocked] = useState(false);
+  // Verrouillée d'emblée si elle l'était avant le rechargement, ou si
+  // l'inactivité a dépassé le délai pendant que la page était fermée : sans
+  // ça, un simple mouvement de souris après rechargement relançait le compteur.
+  const [locked, setLockedState] = useState(
+    () => storedLock() || Date.now() - readLastActivity() >= IDLE_LOCK_MS,
+  );
+  const setLocked = useCallback((value: boolean) => {
+    if (value) localStorage.setItem(LOCKED_KEY, "1");
+    else localStorage.removeItem(LOCKED_KEY);
+    setLockedState(value);
+  }, []);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -54,6 +70,11 @@ export function LockScreen() {
     ];
     events.forEach((eventName) => window.addEventListener(eventName, recordActivity));
     window.addEventListener("storage", recordActivity);
+    // Verrouillage ou déverrouillage depuis un autre onglet.
+    const syncLock = (e: StorageEvent) => {
+      if (e.key === LOCKED_KEY) setLockedState(e.newValue === "1");
+    };
+    window.addEventListener("storage", syncLock);
 
     const manualLock = () => {
       lastActivityRef.current = Date.now();
@@ -78,10 +99,11 @@ export function LockScreen() {
     return () => {
       events.forEach((eventName) => window.removeEventListener(eventName, recordActivity));
       window.removeEventListener("storage", recordActivity);
+      window.removeEventListener("storage", syncLock);
       window.removeEventListener("ft-lock-manual", manualLock);
       window.clearInterval(interval);
     };
-  }, [recordActivity, handleLogout]);
+  }, [recordActivity, handleLogout, setLocked]);
 
   useEffect(() => {
     if (!locked) return;

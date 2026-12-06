@@ -2,6 +2,7 @@ import React from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { AppLayout } from "./components/layout/AppLayout";
 import ProtectedRoute from "./components/layout/ProtectedRoute";
+import GuestRoute from "./components/layout/GuestRoute";
 import { initNative } from "./lib/native";
 
 // Auth pages
@@ -60,15 +61,15 @@ const router = createBrowserRouter([
       // Auth routes (publiques)
       {
     path: "/connexion",
-    element: <React.Suspense fallback={<Fallback />}><LoginPage /></React.Suspense>,
+    element: <GuestRoute><React.Suspense fallback={<Fallback />}><LoginPage /></React.Suspense></GuestRoute>,
   },
   {
     path: "/inscription",
-    element: <React.Suspense fallback={<Fallback />}><RegisterPage /></React.Suspense>,
+    element: <GuestRoute><React.Suspense fallback={<Fallback />}><RegisterPage /></React.Suspense></GuestRoute>,
   },
   {
     path: "/mot-de-passe-oublie",
-    element: <React.Suspense fallback={<Fallback />}><ForgotPassword /></React.Suspense>,
+    element: <GuestRoute><React.Suspense fallback={<Fallback />}><ForgotPassword /></React.Suspense></GuestRoute>,
   },
   {
     path: "/verifier-email",
@@ -85,11 +86,11 @@ const router = createBrowserRouter([
   // Redirections de compatibilité (anciennes routes anglaises)
   {
     path: "/login",
-    element: <React.Suspense fallback={<Fallback />}><LoginPage /></React.Suspense>,
+    element: <GuestRoute><React.Suspense fallback={<Fallback />}><LoginPage /></React.Suspense></GuestRoute>,
   },
   {
     path: "/register",
-    element: <React.Suspense fallback={<Fallback />}><RegisterPage /></React.Suspense>,
+    element: <GuestRoute><React.Suspense fallback={<Fallback />}><RegisterPage /></React.Suspense></GuestRoute>,
   },
 
   // Tutoriel de première connexion (protégé, hors de la mise en page de l'app)
