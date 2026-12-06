@@ -15,6 +15,7 @@ import {
   Loader2,
   Receipt,
   CalendarDays,
+  CopyPlus,
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useForm, useWatch } from 'react-hook-form'
@@ -72,6 +73,13 @@ export default function BudgetsPage() {
   const [error, setError] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [copyingPrevious, setCopyingPrevious] = useState(false)
+  // Mois d'origine des montants pré-remplis par « Reprendre », affiché dans le formulaire.
+  const [copiedFrom, setCopiedFrom] = useState<string | null>(null)
+
+  const previousMonth = currentMonth === 1 ? 12 : currentMonth - 1
+  const previousYear = currentMonth === 1 ? currentYear - 1 : currentYear
+  const previousLabel = `${MONTHS[previousMonth - 1]} ${previousYear}`
 
   // Modal de détails d'une catégorie
   const [detailCat, setDetailCat] = useState<BudgetCategoryUsage | null>(null)
@@ -95,21 +103,52 @@ export default function BudgetsPage() {
     0,
   )
 
+  /** Remplit le formulaire avec les allocations d'un budget (sans les enregistrer). */
+  const prefillFrom = (source: Budget, notes: string) => {
+    const prefill: Record<string, string | number> = { total_budget: source.total_budget, notes }
+    categoryKeys.forEach((key) => {
+      const found = (source.categories || []).find((c) => c.category_id === key)
+      prefill[`cat_${key}`] = Number(found?.allocated_amount) || 0
+    })
+    form.reset(prefill)
+  }
+
   const openDialog = () => {
+    setCopiedFrom(null)
     if (budget) {
-      const prefill: Record<string, string | number> = {
-        total_budget: budget.total_budget,
-        notes: budget.notes || '',
-      }
-      categoryKeys.forEach((key) => {
-        const found = (budget.categories || []).find((c) => c.category_id === key)
-        prefill[`cat_${key}`] = found?.allocated_amount || 0
-      })
-      form.reset(prefill)
+      prefillFrom(budget, budget.notes || '')
     } else {
       form.reset(defaultFormValues)
     }
     setDialogOpen(true)
+  }
+
+  /**
+   * Reprend les allocations du mois précédent comme base du mois affiché :
+   * le formulaire s'ouvre pré-rempli, l'utilisateur ajuste puis enregistre.
+   * Les catégories supprimées depuis sont ignorées ; les notes ne sont pas
+   * reprises (elles concernent le mois d'origine).
+   */
+  const copyPreviousMonth = async () => {
+    setCopyingPrevious(true)
+    try {
+      const res = await api.get('/budgets', { params: { month: previousMonth, year: previousYear } })
+      const previous = res.data as Budget | null
+      const hasAllocations = (previous?.categories || []).some(
+        (c) => categoryKeys.includes(c.category_id) && Number(c.allocated_amount) > 0,
+      )
+      if (!previous?.id || !hasAllocations) {
+        toastError(`Aucun budget à reprendre en ${previousLabel}.`)
+        return
+      }
+      prefillFrom(previous, '')
+      setCopiedFrom(previousLabel)
+      setDialogOpen(true)
+    } catch (err) {
+      toastError(getApiErrorMessage(err, `Impossible de charger le budget de ${previousLabel}.`))
+    } finally {
+      setCopyingPrevious(false)
+    }
   }
 
   const onSubmit = (data: Record<string, unknown>) => {
@@ -190,7 +229,9 @@ export default function BudgetsPage() {
     ])
       .then(([byCatRes, budgetRes]) => {
         setByCategory(byCatRes.data || EMPTY_BY_CATEGORY)
-        setBudget(budgetRes.data || null)
+        // Sans budget pour ce mois, l'API renvoie `{}` (null sérialisé par
+        // Laravel) : seul un objet avec un id est un vrai budget.
+        setBudget((budgetRes.data as Budget | null)?.id ? budgetRes.data : null)
         bumpBudgetVersion()
       })
       .catch(() => {
@@ -250,13 +291,26 @@ export default function BudgetsPage() {
             Planifiez vos budgets mensuels et comparez avec vos dépenses réelles.
           </p>
         </div>
-        <Button
-          onClick={openDialog}
-          className="inline-flex items-center space-x-2"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Nouveau Budget</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!loading && !budget && (
+            <Button
+              variant="secondary"
+              onClick={copyPreviousMonth}
+              disabled={copyingPrevious}
+              className="inline-flex items-center space-x-2"
+            >
+              {copyingPrevious ? <Loader2 className="w-4 h-4 animate-spin" /> : <CopyPlus className="w-4 h-4" />}
+              <span>Reprendre {previousLabel}</span>
+            </Button>
+          )}
+          <Button
+            onClick={openDialog}
+            className="inline-flex items-center space-x-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{budget ? 'Modifier le budget' : 'Nouveau Budget'}</span>
+          </Button>
+        </div>
       </div>
 
       <div className="flex items-center justify-center gap-2 border border-[var(--border)] rounded-xl px-3 py-2 bg-[var(--card)] w-fit mx-auto">
@@ -486,6 +540,28 @@ export default function BudgetsPage() {
           </DialogHeader>
 
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            {!budget && (
+              copiedFrom ? (
+                <div className="flex items-start gap-2 rounded-xl border border-[var(--border)] bg-primary-soft px-3 py-2.5 text-sm text-[var(--foreground)]">
+                  <CopyPlus className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
+                  <span>
+                    Montants repris de <strong>{copiedFrom}</strong>. Ajustez-les si besoin, puis
+                    enregistrez : rien n’est créé avant.
+                  </span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={copyPreviousMonth}
+                  disabled={copyingPrevious}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] px-3 py-2.5 text-sm font-medium text-primary hover:bg-primary-soft transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {copyingPrevious ? <Loader2 className="w-4 h-4 animate-spin" /> : <CopyPlus className="w-4 h-4" />}
+                  Partir du budget de {previousLabel}
+                </button>
+              )
+            )}
+
             <div className="space-y-3">
               <Label>Notes (optionnel)</Label>
               <Textarea
