@@ -112,13 +112,9 @@ export default function AccountsPage() {
       setShowForm(false)
       loadData()
     } catch (err) {
+      // Rien n'a été enregistré : on garde le formulaire ouvert pour que
+      // l'utilisateur puisse corriger ou réessayer, sans modifier la liste.
       toastError(getApiErrorMessage(err, editingAccount ? 'Erreur lors de la modification du compte.' : 'Erreur lors de la création du compte.'))
-      if (editingAccount) {
-        setAccounts(prev => prev.map(a => a.id === editingAccount.id ? { ...a, ...data, credit_limit: data.credit_limit ?? null, updated_at: new Date().toISOString() } : a))
-      } else {
-        setAccounts(prev => [...prev, { id: `mock-${Date.now()}`, user_id: "mock", ...data, credit_limit: data.credit_limit ?? null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }])
-      }
-      setShowForm(false)
     }
   }
 
