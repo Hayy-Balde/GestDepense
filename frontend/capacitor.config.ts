@@ -18,6 +18,8 @@ const config: CapacitorConfig = {
       backgroundColor: '#f5f6fa',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
+      // Capacitor 9 passe la durée par défaut à 0 ; on garde le fondu d'avant.
+      launchFadeOutDuration: 200,
     },
   },
 }
