@@ -15,11 +15,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property array<string, mixed>|null $preferences
- * @property \Illuminate\Support\Carbon|null $last_reminder_sent_at
+ * @property Carbon|null $last_reminder_sent_at
  */
 #[Fillable(['name', 'email', 'google_id', 'phone', 'password', 'currency_code', 'timezone', 'locale', 'preferences', 'avatar', 'email_verified_at', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'])]
 #[Hidden(['password', 'remember_token', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'role'])]
