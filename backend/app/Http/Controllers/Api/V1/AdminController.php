@@ -8,6 +8,7 @@ use App\Helpers\UserAgentParser;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AdminStatsService;
+use App\Services\InactivityReminderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +84,7 @@ class AdminController extends Controller
             'google' => $user->google_id !== null,
             'is_admin' => $user->isAdmin(),
             'currency_code' => $user->currency_code,
+            'last_reminder_sent_at' => $user->last_reminder_sent_at?->toIso8601String(),
             'platforms' => ($agents->get($user->id) ?? collect())
                 ->map(fn ($t) => UserAgentParser::platform($t->user_agent))
                 ->unique()
@@ -93,5 +95,56 @@ class AdminController extends Controller
         ]);
 
         return response()->json($page);
+    }
+
+    /**
+     * Comptes inactifs depuis au moins `days` jours et relançables par email.
+     */
+    public function reminderCandidates(Request $request, InactivityReminderService $reminders): JsonResponse
+    {
+        $validated = $request->validate(['days' => 'required|integer|min:1|max:365']);
+
+        $candidates = $reminders->candidates((int) $validated['days']);
+
+        return response()->json([
+            'days' => (int) $validated['days'],
+            'cooldown_days' => InactivityReminderService::COOLDOWN_DAYS,
+            'max_per_send' => InactivityReminderService::MAX_PER_SEND,
+            'total' => $candidates->count(),
+            'data' => $candidates->map(fn (array $row) => [
+                'id' => $row['user']->id,
+                'name' => $row['user']->name,
+                'email' => $row['user']->email,
+                'last_active_at' => $row['last_active_at']->toIso8601String(),
+                'days_inactive' => $row['days_inactive'],
+                'last_reminder_sent_at' => $row['user']->last_reminder_sent_at?->toIso8601String(),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Envoie l'email de relance aux comptes choisis (ou à tous les comptes
+     * relançables si aucun n'est précisé).
+     */
+    public function sendReminders(Request $request, InactivityReminderService $reminders): JsonResponse
+    {
+        $validated = $request->validate([
+            'days' => 'required|integer|min:1|max:365',
+            'user_ids' => 'nullable|array|max:'.InactivityReminderService::MAX_PER_SEND,
+            'user_ids.*' => 'string|uuid',
+        ]);
+
+        $result = $reminders->send(
+            (int) $validated['days'],
+            isset($validated['user_ids']) ? array_values($validated['user_ids']) : null,
+            $request->user(),
+        );
+
+        return response()->json([
+            ...$result,
+            'message' => $result['sent'] > 0
+                ? $result['sent'].' email(s) de relance en cours d\'envoi.'
+                : 'Aucun compte à relancer.',
+        ]);
     }
 }

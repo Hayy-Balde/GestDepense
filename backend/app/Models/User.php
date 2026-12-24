@@ -17,6 +17,10 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * @property array<string, mixed>|null $preferences
+ * @property \Illuminate\Support\Carbon|null $last_reminder_sent_at
+ */
 #[Fillable(['name', 'email', 'google_id', 'phone', 'password', 'currency_code', 'timezone', 'locale', 'preferences', 'avatar', 'email_verified_at', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'])]
 #[Hidden(['password', 'remember_token', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'role'])]
 #[Appends(['is_admin'])]
@@ -112,6 +116,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_recovery_codes' => 'encrypted',
             'two_factor_confirmed_at' => 'datetime',
             'onboarded_at' => 'datetime',
+            'last_reminder_sent_at' => 'datetime',
         ];
     }
 }

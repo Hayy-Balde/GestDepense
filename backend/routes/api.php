@@ -173,4 +173,6 @@ Route::prefix('v1')->middleware([
 Route::prefix('v1/admin')->middleware(['auth:sanctum', 'verified', 'admin', 'throttle:60,1'])->group(function () {
     Route::get('overview', [AdminController::class, 'overview']);
     Route::get('users', [AdminController::class, 'users']);
+    Route::get('reminders', [AdminController::class, 'reminderCandidates']);
+    Route::post('reminders', [AdminController::class, 'sendReminders'])->middleware('throttle:10,1');
 });
