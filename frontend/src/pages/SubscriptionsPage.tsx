@@ -228,27 +228,14 @@ export default function SubscriptionsPage() {
       }
       setDialogOpen(false)
       fetchSubscriptions()
-    } catch {
-      const updated = editing
-        ? subscriptions.map((s) =>
-            s.id === editing.id ? { ...s, ...data } : s
-          )
-        : [
-            ...subscriptions,
-            {
-              id: `mock-${crypto.randomUUID()}`,
-              user_id: '',
-              account_id: data.account_id || null,
-              ...data,
-              url: data.url || null,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-              annual_cost: data.amount * annualMultiplier[data.billing_cycle],
-            } as Subscription,
-          ]
-      setSubscriptions(updated as Subscription[])
-      setDialogOpen(false)
-      setError('Backend non connecté — modification locale effectuée.')
+    } catch (err) {
+      // Rien n'a été enregistré : on garde le formulaire ouvert, sans modifier la liste.
+      toastError(
+        getApiErrorMessage(
+          err,
+          editing ? "Erreur lors de la modification de l'abonnement." : "Erreur lors de la création de l'abonnement."
+        )
+      )
     }
   }
 
@@ -295,13 +282,8 @@ export default function SubscriptionsPage() {
           s.id === sub.id ? { ...s, is_active: !s.is_active } : s
         )
       )
-    } catch {
-      setSubscriptions((prev) =>
-        prev.map((s) =>
-          s.id === sub.id ? { ...s, is_active: !s.is_active } : s
-        )
-      )
-      setError('Backend non connecté — modification locale effectuée.')
+    } catch (err) {
+      toastError(getApiErrorMessage(err, "Erreur lors de la mise en pause ou de la reprise de l'abonnement."))
     }
   }
 
