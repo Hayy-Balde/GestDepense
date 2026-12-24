@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const get = vi.fn()
 vi.mock('@/services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: vi.fn() } }))
