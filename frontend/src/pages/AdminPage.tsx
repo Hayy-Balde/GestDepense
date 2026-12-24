@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { InactivityReminders } from '@/components/admin/InactivityReminders'
 
 interface Feature { key: string; label: string; total: number; users: number; last_30_days: number; users_30_days: number }
 interface Overview {
@@ -41,7 +42,7 @@ interface Overview {
 interface AdminUser {
   id: string; name: string; email: string; created_at: string | null; last_active_at: string | null
   email_verified: boolean; onboarded: boolean; two_factor: boolean; google: boolean; is_admin: boolean
-  currency_code: string | null; platforms: string[]
+  currency_code: string | null; platforms: string[]; last_reminder_sent_at: string | null
   expenses_count: number; incomes_count: number; accounts_count: number
 }
 interface Paginated<T> { data: T[]; current_page: number; last_page: number; total: number }
@@ -201,7 +202,12 @@ function UsersTable() {
                       <div className="text-xs text-muted-foreground">{u.email}{u.currency_code ? ` · ${u.currency_code}` : ''}</div>
                     </td>
                     <td className="px-2 py-2.5 whitespace-nowrap">{u.created_at ? new Date(u.created_at).toLocaleDateString('fr-FR') : '—'}</td>
-                    <td className="px-2 py-2.5 whitespace-nowrap">{ago(u.last_active_at)}</td>
+                    <td className="px-2 py-2.5 whitespace-nowrap">
+                      {ago(u.last_active_at)}
+                      {u.last_reminder_sent_at && (
+                        <div className="text-xs text-muted-foreground">Relancé le {new Date(u.last_reminder_sent_at).toLocaleDateString('fr-FR')}</div>
+                      )}
+                    </td>
                     <td className="px-2 py-2.5">
                       <div className="flex gap-1.5">
                         {u.platforms.length === 0 ? <span className="text-muted-foreground">—</span> : u.platforms.map((p) => {
@@ -442,6 +448,8 @@ export default function AdminPage() {
               </CardContent>
             </Card>
           </div>
+
+          <InactivityReminders />
 
           <UsersTable />
         </>
