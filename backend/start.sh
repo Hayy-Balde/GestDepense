@@ -45,10 +45,38 @@ NGINX_PID=$!
 #
 # Les jobs (renouvellement d'abonnements, traitement des récurrences) sont
 # `ShouldQueue` : sans ce processus, ils s'accumulent dans la table `jobs` sans
-# jamais être exécutés. Le planificateur étant déclaré dans render.yaml, il n'a
-# pas besoin d'être lancé ici.
+# jamais être exécutés.
+#
+# `--max-time` fait sortir le worker proprement toutes les heures (libère la
+# mémoire accumulée) : la boucle le relance aussitôt. Sans elle, plus aucun job
+# n'était traité une heure après le démarrage du conteneur. Le `sleep` évite de
+# tourner à vide si le worker plante dès son lancement (base indisponible…).
 if [ "${RUN_QUEUE_WORKER:-true}" = "true" ]; then
-    php artisan queue:work --sleep=3 --tries=3 --max-time=3600 --verbose &
+    (
+        while true; do
+            php artisan queue:work --sleep=3 --tries=3 --max-time=3600 --verbose \
+                || echo "Worker de file : arrêt en erreur (code $?), relance." >&2
+            sleep 5
+        done
+    ) &
+fi
+
+# Planificateur Laravel (routes/console.php : taux de change, abonnements,
+# récurrences, purge des jetons).
+#
+# Il n'existe aucune tâche cron sur Render (payante) : `schedule:work` déclenche
+# donc `schedule:run` chaque minute depuis le conteneur. Les tâches partent
+# dans la file et sont exécutées par le worker ci-dessus. Pendant que le
+# service est endormi, rien ne tourne : une tâche dont l'heure tombe dans ce
+# créneau est sautée ce jour-là.
+if [ "${RUN_SCHEDULER:-true}" = "true" ]; then
+    (
+        while true; do
+            php artisan schedule:work \
+                || echo "Planificateur : arrêt en erreur (code $?), relance." >&2
+            sleep 5
+        done
+    ) &
 fi
 
 # Maintien en éveil depuis le serveur lui-même.

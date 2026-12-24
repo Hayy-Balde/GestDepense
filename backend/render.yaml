@@ -87,9 +87,6 @@ databases:
     # La base n'est pas publiquement accessible depuis Internet.
     ipAllowList: []
 
-# Le planificateur Laravel n'est exécuté que s'il est déclaré ici : les jobs
-# d'abonnement et de purge des jetons expiraient ne partaient jamais sans cela.
-cronJobs:
-  - name: laravel-scheduler
-    schedule: "*/5 * * * *"
-    command: php /app/artisan schedule:run
+# Le planificateur Laravel est lancé par start.sh (`schedule:work`) dans le
+# conteneur de l'API : une tâche cron Render serait payante, et la clé
+# `cronJobs` utilisée auparavant n'existe pas dans le format des blueprints.
