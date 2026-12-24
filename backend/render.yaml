@@ -7,7 +7,11 @@ services:
     dockerfilePath: ./Dockerfile
     # Route interne de Laravel, hors périmètre applicatif : ne divulgue rien.
     healthCheckPath: /up
-    autoDeploy: false
+    # Chaque commit sur la branche main du dépôt GestDepense-backend est
+    # déployé. Cette valeur s'applique à chaque synchronisation du blueprint :
+    # à false, elle coupe le déploiement automatique, même s'il est activé dans
+    # le tableau de bord.
+    autoDeploy: true
     envVars:
       - key: APP_ENV
         value: production
