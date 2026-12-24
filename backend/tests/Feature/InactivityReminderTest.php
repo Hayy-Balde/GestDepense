@@ -90,7 +90,7 @@ class InactivityReminderTest extends TestCase
 
         $this->assertSame('Awa, vos finances vous attendent 🌱', $mail->subject);
         $this->assertStringContainsString('Vous nous avez manqué, Awa&nbsp;!', $html);
-        $this->assertStringContainsString("plus d&#039;un mois", $html);
+        $this->assertStringContainsString('plus d&#039;un mois', $html);
         $this->assertStringContainsString('href="'.$appUrl.'/saisie-rapide"', $html);
         $this->assertStringContainsString('href="'.$appUrl.'/parametres"', $html);
     }
